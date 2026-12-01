@@ -1,5 +1,0 @@
-node_modules/
-.vercel/
-__pycache__/
-*.csv
-.DS_Store
