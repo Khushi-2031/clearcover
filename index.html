@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClearCover prototype</title>
+<meta name="description" content="ClearCover: a neutral app that helps first-time health-insurance holders in India understand cashless cover, estimate out-of-pocket costs and complain the right way.">
+<meta name="theme-color" content="#0F5C63">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F5C63'/%3E%3Cpath d='M16 6l8 3v6c0 6-3.5 9.5-8 11-4.5-1.5-8-5-8-11V9z' fill='%23E0A100'/%3E%3Cpath d='M12.5 15.5l2.5 2.5 4.5-5' stroke='%230F5C63' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@500;600&family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, kind, UPI-familiar; plain words, the rupee always largest.
+   IDEA: a hospital discharge bill that says "CASHLESS" yet still shows an amount to pay.
+   PICTURE: the torn bill beside a working phone app (estimator, myth game, emergency card).
+   COLOUR and TYPE: spec tokens only - deep teal, warm off-white, red only for not-covered/emergency, marigold accents; Noto Sans family.
+   LAYOUT: phone-width app in a device frame on wide screens, poster bill on the left; full-bleed app below 900px. */
+:root{color-scheme:light dark;
+--primary:light-dark(#0F5C63,#7FD1CF);--onPrimary:light-dark(#FFFFFF,#0B3B3F);--pc:light-dark(#E3F1F1,#16353a);
+--bg:light-dark(#F7F8F6,#111A1C);--surface:light-dark(#FFFFFF,#1A2426);--ink:light-dark(#1D2430,#E8ECEF);--ink2:light-dark(#4A5463,#B8C2C8);
+--border:light-dark(#D5DBE1,#2c3a3d);--cov:light-dark(#1E6B38,#8FD6A3);--covBg:light-dark(#E4F3E8,#1A2620);
+--cau:light-dark(#8A4B00,#F5C26B);--cauBg:light-dark(#FDF0DA,#2A2215);--nc:light-dark(#A3221B,#F4A49C);--ncBg:light-dark(#FBE4E1,#2E1A19);
+--info:light-dark(#1F5FAD,#9cc2f0);--infoBg:light-dark(#E5EEF9,#17243a);--emg:#A3221B;--accent:#E0A100;--fs:18px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.5 "Noto Sans","Noto Sans Gujarati","Noto Sans Devanagari",system-ui,sans-serif;overflow-x:clip}
+:lang(gu) body,body.gu{line-height:1.65}body.gu{font-family:"Noto Sans Gujarati","Noto Sans",sans-serif}body.hi{font-family:"Noto Sans Devanagari","Noto Sans",sans-serif;line-height:1.65}
+.ms{display:inline-block;width:1em;height:1em;overflow:hidden;white-space:nowrap;flex:none;font-family:"Material Symbols Rounded";font-weight:500;font-size:24px;line-height:1;font-feature-settings:"liga";-webkit-font-smoothing:antialiased;vertical-align:middle;user-select:none}
+.fill{font-variation-settings:"FILL" 1}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr);min-height:100vh}
+@media(min-width:900px){.stage{grid-template-columns:minmax(0,1fr) 440px;gap:clamp(24px,4vw,64px);padding:32px max(4vw,24px);max-width:1240px;margin:auto;align-items:start}}
+/* poster */
+.poster{display:none}
+@media(min-width:900px){.poster{display:block;position:sticky;top:32px;padding-top:12px}}
+.poster h1{font-size:clamp(34px,3.6vw,50px);line-height:1.05;margin:0 0 14px;text-wrap:balance;color:var(--ink)}
+.poster p{color:var(--ink2);max-width:52ch;margin:0 0 22px;font-size:17px}
+.bill{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:6px 6px 0 0;padding:22px 26px 34px;max-width:430px;font-size:15px;box-shadow:0 18px 40px -22px rgba(15,92,99,.45);transform:rotate(-1.6deg)}
+.bill::after{content:"";position:absolute;left:-1px;right:-1px;bottom:-14px;height:16px;background:linear-gradient(135deg,var(--surface) 50%,transparent 50%) 0 0/16px 16px,linear-gradient(225deg,var(--surface) 50%,transparent 50%) 0 0/16px 16px}
+.bill h3{margin:0;font-size:15px;letter-spacing:.02em}.bill .sub{color:var(--ink2);font-size:13px;margin-bottom:12px}
+.bill .row{display:flex;justify-content:space-between;border-bottom:1px dashed var(--border);padding:5px 0;font-variant-numeric:tabular-nums}
+.bill .tot{font-weight:800;font-size:22px;border:0;padding-top:12px;color:var(--nc)}
+.stamp{position:absolute;right:18px;top:46px;border:3px solid var(--cov);color:var(--cov);font-weight:800;padding:4px 12px;border-radius:8px;transform:rotate(9deg);font-size:20px;opacity:.85}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:40px;max-width:520px}
+.facts b{display:block;font-size:30px;color:var(--primary);line-height:1.1}.facts span{font-size:13px;color:var(--ink2)}
+/* phone */
+.phone{background:var(--bg);height:100vh;height:100dvh;display:flex;flex-direction:column;position:relative}
+@media(min-width:900px){.phone{min-height:0;height:860px;border:10px solid #1D2430;border-radius:40px;overflow:hidden;box-shadow:0 30px 60px -20px rgba(0,0,0,.35)}}
+.top{display:flex;align-items:center;gap:8px;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--border)}
+.brand{font-weight:800;color:var(--primary);font-size:20px;display:flex;align-items:center;gap:6px;flex:1}
+.brand i{width:28px;height:28px;border-radius:9px;background:var(--primary);display:grid;place-items:center;color:var(--onPrimary)}
+.icon-btn{width:44px;height:44px;border-radius:12px;border:0;background:transparent;display:grid;place-items:center;color:var(--ink)}
+.icon-btn:hover{background:var(--pc)}
+.pts{display:flex;align-items:center;gap:4px;background:var(--cauBg);color:var(--cau);font-weight:700;font-size:14px;padding:4px 10px;border-radius:999px}
+main{flex:1;overflow-y:auto;padding:16px 16px 24px}
+nav.tabs{display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--border)}
+nav.tabs button{border:0;background:0;padding:8px 2px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;font-weight:600;color:var(--ink2);min-height:60px}
+nav.tabs button .ms{padding:2px 18px;border-radius:999px}
+nav.tabs button[aria-current=page]{color:var(--primary)}nav.tabs button[aria-current=page] .ms{background:var(--pc);font-variation-settings:"FILL" 1}
+h2{font-size:24px;line-height:1.3;margin:4px 0 12px}h3{font-size:20px;line-height:1.3;margin:0 0 8px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:14px}
+.muted{color:var(--ink2)}.cap{font-size:14px;color:var(--ink2)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;border-radius:12px;border:0;background:var(--primary);color:var(--onPrimary);font-weight:600;font-size:17px;padding:10px 16px;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--primary);border:2px solid var(--primary);min-height:48px}
+.btn.sm{min-height:44px;font-size:15px;width:auto}
+.btn.emg{background:var(--emg);color:#fff;min-height:64px;font-size:20px;box-shadow:0 8px 18px -10px var(--emg)}
+.row2{display:flex;gap:10px;flex-wrap:wrap}.row2>*{flex:1 1 140px}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 10px 3px 6px;font-size:14px;font-weight:600;white-space:nowrap}
+.chip .ms{font-size:18px}
+.c-cov{background:var(--covBg);color:var(--cov)}.c-cau{background:var(--cauBg);color:var(--cau)}.c-nc{background:var(--ncBg);color:var(--nc)}.c-info{background:var(--infoBg);color:var(--info)}
+.trust{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:600}
+.big{font-size:clamp(34px,10vw,44px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--nc)}
+.money{white-space:nowrap;font-variant-numeric:tabular-nums}
+.neutral{display:flex;gap:10px;align-items:flex-start;background:var(--infoBg);color:var(--ink);border-radius:12px;padding:12px;font-size:15px}
+.neutral .ms{color:var(--info)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;text-align:left;min-height:96px;display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:16px}
+.tile .ms{color:var(--primary);font-size:28px}
+.seg{display:flex;background:var(--pc);border-radius:12px;padding:4px;margin-bottom:14px;gap:4px}
+.seg button{flex:1;border:0;background:0;border-radius:9px;min-height:44px;font-weight:600;font-size:15px;color:var(--ink2)}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--primary);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.bar{display:flex;height:22px;border-radius:999px;overflow:hidden;background:var(--border);margin:10px 0 6px}
+.bar i{display:block;height:100%;transition:width .2s}
+.legend{display:flex;justify-content:space-between;font-size:14px;gap:8px;flex-wrap:wrap}
+.legend span{display:flex;align-items:center;gap:6px}.dot{width:12px;height:12px;border-radius:4px;display:inline-block}
+.lines{list-style:none;margin:10px 0 0;padding:0}.lines li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--border);font-size:16px}
+.lines small{display:block;color:var(--ink2);font-size:14px}
+label.f{display:block;font-weight:600;font-size:16px;margin:12px 0 4px}
+input[type=number],input[type=text],input[type=search],select,textarea{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--border);background:var(--surface);padding:10px 12px;font-size:16px}
+input[type=range]{width:100%;accent-color:var(--primary);height:32px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--border);font-size:16px}
+.sw input{width:26px;height:26px;accent-color:var(--primary);flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:1px solid var(--border);background:var(--surface);border-radius:999px;min-height:44px;padding:0 14px;font-size:15px;font-weight:600}
+.chips button[aria-pressed=true]{background:var(--primary);color:var(--onPrimary);border-color:var(--primary)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+details.sec{border-top:1px solid var(--border)}details.sec summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:52px;font-weight:700;cursor:pointer}
+details.sec summary::-webkit-details-marker{display:none}details.sec summary::after{content:"expand_more";font-family:"Material Symbols Rounded";margin-left:auto;font-size:24px;transition:transform .2s}
+details.sec[open] summary::after{transform:rotate(180deg)}
+.item{padding:10px 0;border-top:1px dashed var(--border)}
+.item .h{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.linkish{border:0;background:0;color:var(--primary);font-weight:600;text-decoration:underline;padding:0;font-size:inherit;min-height:32px}
+/* flip card */
+.flip{perspective:1000px;height:220px;margin-bottom:12px;cursor:pointer}
+.flip .in{position:relative;height:100%;transition:transform .5s;transform-style:preserve-3d}
+.flip.on .in{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;border-radius:20px;padding:18px;color:#fff;background:linear-gradient(135deg,#0F5C63,#0b3f44 70%);overflow:hidden;display:flex;flex-direction:column;gap:6px}
+.face::before{content:"";position:absolute;right:-50px;top:-50px;width:180px;height:180px;border-radius:50%;background:rgba(224,161,0,.25)}
+.face.back{transform:rotateY(180deg);background:linear-gradient(135deg,#1D2430,#0F5C63)}
+.face .pn{font-size:24px;font-weight:800;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.face small{opacity:.85;font-size:14px}
+.sample{display:inline-block;background:var(--accent);color:#1D2430;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;align-self:flex-start}
+/* myth game */
+.myth{min-height:270px;border-radius:20px;padding:22px;background:var(--surface);border:2px solid var(--border);display:flex;flex-direction:column;justify-content:center;gap:12px;text-align:center;transition:transform .2s}
+.myth .q{font-size:22px;font-weight:700;line-height:1.35}
+.myth.ok{border-color:var(--cov);background:var(--covBg)}.myth.bad{border-color:var(--nc);background:var(--ncBg)}
+.prog{display:flex;gap:6px;justify-content:center;margin:10px 0}.prog i{width:28px;height:6px;border-radius:3px;background:var(--border)}.prog i.d{background:var(--primary)}
+.lang-opt{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:76px;border-radius:16px;border:2px solid var(--border);background:var(--surface);padding:0 20px;margin-bottom:12px;font-size:24px;font-weight:700}
+.lang-opt[aria-pressed=true]{border-color:var(--primary);background:var(--pc)}
+/* checklist */
+.ring{width:84px;height:84px;flex:none}
+.chk{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--border);font-size:16px;cursor:pointer;min-height:52px}
+.chk input{width:26px;height:26px;accent-color:var(--cov);flex:none}
+.chk.done span{color:var(--ink2);text-decoration:line-through}
+/* ladder */
+.rung{display:flex;gap:12px;padding:14px 0;border-top:1px solid var(--border)}
+.rung .n{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--pc);color:var(--primary);flex:none}
+.rung.lock{opacity:.55}.rung.done .n{background:var(--cov);color:#fff}
+pre.letter{white-space:pre-wrap;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px;font:15px/1.55 inherit;font-family:inherit;max-height:280px;overflow:auto}
+/* emergency overlay */
+.sheet{position:absolute;inset:0;background:var(--bg);z-index:20;display:flex;flex-direction:column;animation:up .2s ease-out}
+.sheet .top{background:var(--emg);color:#fff;border:0}.sheet .top .icon-btn{color:#fff}
+@keyframes up{from{transform:translateY(24px);opacity:0}}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--border);font-size:17px}
+.steps li::before{content:counter(s);width:34px;height:34px;flex:none;border-radius:50%;background:var(--ncBg);color:var(--nc);display:grid;place-items:center;font-weight:800}
+.toast{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);background:#1D2430;color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;z-index:40;max-width:90%;text-align:center}
+.modal{position:absolute;inset:0;background:rgba(17,26,28,.5);z-index:30;display:flex;align-items:flex-end}
+.modal .card{width:100%;margin:0;border-radius:20px 20px 0 0;max-height:85%;overflow:auto;animation:up .2s}
+.face-meter{display:flex;align-items:center;gap:12px}
+.term{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;border:0;border-top:1px solid var(--border);background:0;padding:12px 0;min-height:56px;font-size:17px}
+.flash{min-height:200px;border-radius:20px;background:var(--primary);color:var(--onPrimary);padding:20px;display:flex;flex-direction:column;justify-content:center;gap:10px;cursor:pointer;text-align:center}
+.flash .t{font-size:26px;font-weight:800}
+.badge-row{display:flex;gap:8px;flex-wrap:wrap}.bdg{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:14px;font-weight:600;background:var(--border);color:var(--ink2)}
+.bdg.on{background:var(--cauBg);color:var(--cau)}
+
+/* ===== v2: mature, regulatory register ===== */
+:root{--bg:light-dark(#F2F3F1,#0E1618);--surface:light-dark(#FFFFFF,#162022);--border:light-dark(#DDE2E6,#26353a);--line:light-dark(#EBEEF0,#1f2b2e)}
+body{letter-spacing:.002em}
+h2{font-family:"Noto Serif",Georgia,serif;font-weight:600;font-size:24px;letter-spacing:-.01em}
+h3{font-weight:600;font-size:18px}
+.card{border-radius:14px;box-shadow:0 1px 0 rgba(16,34,40,.04)}
+.top{padding:10px 16px;gap:4px}
+.brand{font-size:18px;letter-spacing:-.01em;color:var(--ink)}
+.brand i{background:var(--primary);border-radius:8px;width:26px;height:26px}
+.pts{display:none}
+.btn{border-radius:10px;font-weight:600;min-height:52px}
+.btn.emg{min-height:56px;font-size:18px;box-shadow:none;justify-content:space-between;padding:0 18px}
+.btn.emg::after{content:"Policy no. in one tap";font-weight:500;font-size:13px;opacity:.85}
+.tile{border-radius:14px;min-height:88px;font-size:15px}
+.tile .ms{font-size:24px}
+.chip{border-radius:6px;padding:2px 8px 2px 5px;font-size:13px}
+.big{font-size:clamp(32px,9vw,40px);letter-spacing:-.02em}
+.eyebrow{font-size:13px;font-weight:600;color:var(--ink2)}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+.kv b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rights{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rights div{background:var(--pc);border-radius:10px;padding:12px}
+.rights b{display:block;font-size:26px;color:var(--primary);line-height:1.1;font-family:"Noto Serif",serif}
+.rights span{font-size:13px;color:var(--ink2)}
+.foot{font-size:12.5px;color:var(--ink2);border-top:1px solid var(--border);margin-top:18px;padding-top:12px;line-height:1.5}
+.reg{padding:14px 0;border-top:1px solid var(--line)}.reg:first-of-type{border-top:0}
+.reg .lbl{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px}
+.reg .lbl .ms{color:var(--primary)}
+.reg p{margin:4px 0 6px;font-size:15px}
+.reg .how{font-size:14px;color:var(--cov);display:flex;gap:6px;align-items:flex-start}
+.reg .how .ms{font-size:18px}
+.reg .src{font-size:12.5px;color:var(--ink2)}
+.status{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:5px;background:var(--infoBg);color:var(--info);margin-left:auto;white-space:nowrap}
+.seg{background:var(--line);border-radius:10px}.seg button{border-radius:8px;font-size:14px}
+.myth{border-radius:14px;border-width:1px;min-height:240px}.myth .q{font-family:"Noto Serif",serif;font-weight:500;font-size:21px}
+.flash{border-radius:14px}
+.face{border-radius:16px;background:linear-gradient(150deg,#0F5C63 0%,#0b434a 55%,#08333a 100%)}
+.face::before{background:radial-gradient(circle,rgba(255,255,255,.12),transparent 70%);width:260px;height:260px;right:-90px;top:-110px}
+.face::after{content:"";position:absolute;left:18px;right:18px;bottom:64px;height:1px;background:rgba(255,255,255,.18)}
+.sample{border-radius:4px;font-weight:600}
+nav.tabs button{font-size:12.5px;min-height:58px}
+.neutral{border-radius:10px;font-size:14px}
+/* stage + brief */
+@media(min-width:900px){.stage{grid-template-columns:minmax(0,1fr) 400px;align-items:center;min-height:100vh;padding:40px max(4vw,28px)}
+.phone{height:min(820px,calc(100vh - 80px));border:9px solid #1a2326;border-radius:44px;box-shadow:0 40px 80px -30px rgba(8,51,58,.45),0 0 0 1px rgba(0,0,0,.08)}}
+.poster{position:static!important}
+.poster .mast{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px;color:var(--ink2);margin-bottom:28px}
+.poster .mast i{width:30px;height:30px;border-radius:8px;background:var(--primary);display:grid;place-items:center;color:#fff}
+.poster .mast em{font-style:normal;border:1px solid var(--border);border-radius:6px;padding:2px 8px;font-size:12.5px}
+.poster h1{font-family:"Noto Serif",Georgia,serif;font-weight:600;font-size:clamp(34px,3.4vw,48px);letter-spacing:-.02em;line-height:1.08}
+.poster h1 span{color:var(--primary)}
+.bill{transform:none;border-radius:4px 4px 0 0;box-shadow:0 24px 50px -30px rgba(8,51,58,.5);max-width:400px;font-size:14px}
+.bill h3{font-size:13px;color:var(--ink2);font-weight:600}
+.stamp{transform:rotate(6deg);font-size:15px;border-width:2px;top:20px;padding:2px 10px}
+.facts{border-top:1px solid var(--border);padding-top:18px;margin-top:36px}
+.facts b{font-family:"Noto Serif",serif;font-weight:600;font-size:28px}
+.creg{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;max-width:560px}
+.creg span{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;border:1px solid var(--border);background:var(--surface);border-radius:6px;padding:5px 10px}
+.creg .ms{font-size:16px;color:var(--cov)}
+
+
+/* ===== v3: compare + polish ===== */
+@media(min-width:900px){.stage{grid-template-columns:minmax(0,1fr) 420px}}
+.hero{margin:-16px -16px 14px;padding:18px 16px 16px;background:linear-gradient(160deg,#0F5C63,#0a4249 70%,#08343a);color:#fff;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-60px;top:-70px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(224,161,0,.28),transparent 70%)}
+.hero h2{color:#fff;margin:2px 0 12px}.hero .cap{color:rgba(255,255,255,.8)}
+.hm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;position:relative;z-index:1}
+.hm div{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:8px 10px}
+.hm span{display:block;font-size:12px;opacity:.8}.hm b{font-size:15px;white-space:nowrap}
+nav.tabs button .ms{padding:2px 12px}nav.tabs button{font-size:11.5px}
+.seg4 button{font-size:13px;padding:0 4px}
+.intro{background:linear-gradient(180deg,var(--pc),var(--surface) 80%)}
+.how2{margin-top:10px}.defs p{font-size:14px;margin:0 0 8px}
+.tag{font-size:11.5px;font-weight:600;padding:2px 7px;border-radius:5px;white-space:nowrap}
+.t-Standalone{background:var(--covBg);color:var(--cov)}.t-Private{background:var(--infoBg);color:var(--info)}.t-Public{background:var(--cauBg);color:var(--cau)}
+.ins .ih{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:8px}
+.mrow{margin-bottom:10px}.mh{display:flex;justify-content:space-between;font-size:14px}.mh b{font-variant-numeric:tabular-nums}
+.meter{position:relative;height:8px;border-radius:4px;background:var(--line);margin:5px 0 3px;overflow:visible}
+.meter i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--primary)}
+.meter em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--nc)}
+.mrow small{font-size:12.5px;color:var(--ink2)}
+.mini3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mini3 div{background:var(--bg);border-radius:8px;padding:8px}
+.mini3 span{display:block;font-size:12px;color:var(--ink2);line-height:1.3}.mini3 b{font-size:16px;font-variant-numeric:tabular-nums}
+.neg{color:var(--nc)}
+.flag{display:flex;gap:6px;align-items:flex-start;font-size:13px;color:var(--cau);margin:8px 0 0}.flag .ms{font-size:18px}
+.src{font-size:12.5px;color:var(--ink2);line-height:1.5}
+.plan .ph{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:10px}
+.plan .si{font-size:12.5px;font-weight:600;background:var(--pc);color:var(--primary);border-radius:6px;padding:3px 8px;text-align:right}
+.feat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.feat div{display:grid;grid-template-columns:22px 1fr;column-gap:6px;padding:7px 8px;border-radius:8px;background:var(--bg);font-size:12.5px;line-height:1.3}
+.feat .ms{font-size:18px;grid-row:span 2;color:var(--cov)}.feat b{font-size:13.5px}
+.feat .w .ms{color:var(--cau)}.feat .n .ms{color:var(--ink2)}
+.insline{font-size:12.5px;color:var(--ink2);margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+.hero2{background:linear-gradient(150deg,#0F5C63,#08343a);color:#fff;border:0}
+.bigw{font-family:"Noto Serif",serif;font-size:36px;font-weight:600;line-height:1.1;margin:4px 0}.bigw span{font-family:"Noto Sans",sans-serif;font-size:15px;font-weight:500;opacity:.85;margin-left:6px}
+.must{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.must .ms{color:var(--cov)}
+.match{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.idx{display:flex;align-items:baseline;gap:8px;margin:4px 0 10px}.idx b{font-family:"Noto Serif",serif;font-size:34px;color:var(--primary)}.idx span{font-size:14px;color:var(--ink2)}
+.fx{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 58px;gap:8px;align-items:center;font-size:13.5px;padding:4px 0}
+.fx em{font-style:normal;color:var(--cau);font-weight:700}.fx b{text-align:right;font-variant-numeric:tabular-nums}
+.fxb{position:relative;height:10px;background:var(--line);border-radius:5px}.fxb::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--ink2)}
+.fxb i{position:absolute;top:0;bottom:0;border-radius:5px}.fxb .pos{background:var(--nc)}.fxb .neg{background:var(--cov)}
+.fx.ns{opacity:.45}
+.types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.types div{background:var(--bg);border-radius:8px;padding:8px;text-align:center}.types span{display:block;font-size:12px;color:var(--ink2)}.types b{font-variant-numeric:tabular-nums}
+.verdict{border-left:4px solid var(--cau)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.st{background:var(--bg);border-radius:10px;padding:10px}.st span{display:block;font-size:12.5px;color:var(--ink2)}.st b{font-family:"Noto Serif",serif;font-size:22px;font-variant-numeric:tabular-nums}.st small{display:block;font-size:12px;color:var(--ink2)}
+.forest .axis{position:relative;height:18px;margin-left:0;font-size:11px;color:var(--ink2)}.forest .axis span{position:absolute;transform:translateX(-50%)}
+.fr{padding:7px 0;border-top:1px solid var(--line)}.fr.ns{opacity:.5}
+.fl span{font-size:13.5px;font-weight:600}.fl small{display:block;font-size:11.5px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.fp{position:relative;height:14px;margin-top:4px}.fp em{position:absolute;top:0;bottom:0;width:1px;background:var(--ink2)}
+.fp i{position:absolute;top:5px;height:4px;border-radius:2px;background:var(--primary);min-width:2px}.fp b{position:absolute;top:2px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--primary);border:2px solid var(--surface)}
+.cls2{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:center}
+.cm{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px;font-size:13px}.cm .h{color:var(--ink2);font-size:12px;align-self:center;padding:2px}
+.cm .c{background:var(--ncBg);color:var(--nc);border-radius:8px;padding:12px 6px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}.cm .c.ok{background:var(--covBg);color:var(--cov)}
+.roc{width:100%;max-width:300px;justify-self:center}
+.asm{margin:0;padding-left:18px;font-size:14px}.asm li{margin-bottom:6px}
+
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <section class="poster" aria-label="About this prototype">
+    <div class="mast"><i><span class="ms fill" style="font-size:18px">verified_user</span></i>ClearCover <em>Pre-test build 0.1</em><em>Sample data</em></div>
+    <h1>"Cashless" was never <span>free</span>. ClearCover shows the bill before the hospital does.</h1>
+    <p>A neutral policy-literacy app for first-time health-insurance holders in Ahmedabad. It explains a policy in Gujarati, Hindi or English, estimates out-of-pocket cost, prepares families for admission and guides complaints through the official route.</p>
+    <div class="bill" aria-hidden="true">
+      <div class="stamp">CASHLESS</div>
+      <h3>Final bill at discharge · illustrative</h3>
+      <div class="sub">3 days · room ₹8,000/day against a ₹5,000/day limit</div>
+      <div class="row"><span>Hospital bill total</span><span>₹1,08,000</span></div>
+      <div class="row"><span>Insurer pays</span><span>₹65,700</span></div>
+      <div class="row"><span>Room-rent proportionate cut</span><span>₹30,000</span></div>
+      <div class="row"><span>Co-payment 10%</span><span>₹7,300</span></div>
+      <div class="row"><span>Consumables &amp; non-medical</span><span>₹5,000</span></div>
+      <div class="row tot"><span>Family pays</span><span>₹42,300</span></div>
+    </div>
+    <div class="facts">
+      <div><b>31%</b><span>misunderstood "cashless"</span></div>
+      <div><b>10 of 15</b><span>who claimed still paid part of the bill</span></div>
+      <div><b>54%</b><span>would not know how to complain</span></div>
+    </div>
+    <div class="creg">
+      <span><span class="ms fill">check_circle</span>No sale, ranking or lead capture</span>
+      <span><span class="ms fill">check_circle</span>DPDP Act 2023 consent</span>
+      <span><span class="ms fill">check_circle</span>On-device data only</span>
+      <span><span class="ms fill">check_circle</span>WCAG 2.1 AA target</span>
+    </div>
+    <p class="cap" style="margin-top:18px">Survey n = 35, 12 interviews, 4 hospital visits (Nov 2026). Prototype for Strategic Storytelling &amp; CX Metrics · Mrigank Dutta.</p>
+  </section>
+  <div class="phone" id="phone"></div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(Math.round(n));
+const r100=n=>Math.round(n/100)*100;
+const lakh=n=>n>=100000?` (${(n/1e5).toFixed(2).replace(/\.?0+$/,'')} lakh)`:'';
+const ls={get(k,d){try{const v=localStorage.getItem('cc_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('cc_'+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- strings (gu/hi are drafts for native review) ---------- */
+const T={
+en:{home:"Home",compare:"Compare",policy:"My Policy",hospital:"Hospital",help:"Help",emergency:"Emergency",hello:"Namaste, Rakesh",
+mayPay:"You may still pay about",mayPayNote:"Even with cashless. Based on your last estimate.",estimate:"Estimate",policySays:"Policy says",ask:"Ask your insurer",
+never:"ClearCover will never call you or ask for money, bank details or OTPs.",notInsurer:"We are not an insurance company. We don't sell policies.",
+dataPhone:"Your data stays on your phone.",start:"Get started",pick:"Choose your language",later:"You can change this later",
+myth:"Myth",fact:"Fact",next:"Next",iq:"Your result",cont:"Continue to app",share:"Share on WhatsApp",copy:"Copy",listen:"Listen",
+youPay:"You",insPays:"Insurer",estimator:"Bill estimator",checklist:"Checklist",complain:"Complain",learn:"Learn",settings:"Settings",
+mythTitle:"Myth or fact?",mythSub:"Tap your answer. 4 quick cards.",goingHosp:"Going to hospital?",goingSub:"Check what you may pay",
+emTitle:"Show this at the insurance (TPA) desk",yourDecides:"This is an estimate. Your insurer decides.",
+s1:"Show this card at the insurance (TPA) desk",s2:"Give the patient's ID proof (Aadhaar/PAN)",s3:"Ask the desk to send pre-authorisation",s4:"Note the request number",s5:"Keep copies of every paper",
+m1:"Cashless means I pay nothing at the hospital.",e1:"Cashless means the insurer pays the hospital directly, only for what your policy covers. You may still pay co-pay, room-rent cuts and consumables.",
+m2:"With 10% co-pay, on a ₹1,00,000 approved bill I pay ₹10,000.",e2:"Right. Co-pay is the fixed share of every claim you pay yourself.",
+m3:"If my room costs more than my limit, I only pay the extra room rent.",e3:"Not quite. Doctor, nursing and OT charges are also cut in the same ratio. This is called proportionate deduction.",
+m4:"If my insurer says no, I can go to the Insurance Ombudsman for free.",e4:"Yes, after you first complain to the insurer. It is free, within 1 year, for claims up to ₹50 lakh."},
+gu:{home:"હોમ",compare:"સરખામણી",policy:"મારી પૉલિસી",hospital:"હોસ્પિટલ",help:"મદદ",emergency:"ઇમરજન્સી",hello:"નમસ્તે, રાકેશભાઈ",
+mayPay:"તમારે હજુ લગભગ આટલું ચૂકવવું પડી શકે",mayPayNote:"કૅશલેસ હોવા છતાં. તમારા છેલ્લા અંદાજ પ્રમાણે.",estimate:"અંદાજ",policySays:"પૉલિસી કહે છે",ask:"તમારી વીમા કંપનીને પૂછો",
+never:"ClearCover તમને ક્યારેય ફોન નહીં કરે, પૈસા, બેંક વિગતો કે OTP નહીં માંગે.",notInsurer:"અમે વીમા કંપની નથી. અમે પૉલિસી વેચતા નથી.",
+dataPhone:"તમારી માહિતી તમારા ફોનમાં જ રહે છે.",start:"શરૂ કરો",pick:"તમારી ભાષા પસંદ કરો",later:"તમે પછી બદલી શકો છો",
+myth:"ભ્રમ",fact:"હકીકત",next:"આગળ",iq:"તમારું પરિણામ",cont:"ઍપમાં આગળ વધો",share:"WhatsApp પર શેર કરો",copy:"કૉપી",listen:"સાંભળો",
+youPay:"તમે",insPays:"વીમા કંપની",estimator:"બિલનો અંદાજ",checklist:"ચેકલિસ્ટ",complain:"ફરિયાદ",learn:"શીખો",settings:"સેટિંગ્સ",
+mythTitle:"ભ્રમ કે હકીકત?",mythSub:"તમારો જવાબ ટૅપ કરો. 4 ઝડપી કાર્ડ.",goingHosp:"હોસ્પિટલ જાઓ છો?",goingSub:"તમારે કેટલું ચૂકવવું પડે તે જુઓ",
+emTitle:"આ કાર્ડ વીમા (TPA) ડેસ્ક પર બતાવો",yourDecides:"આ અંદાજ છે. નિર્ણય તમારી વીમા કંપની લેશે.",
+s1:"આ કાર્ડ વીમા (TPA) ડેસ્ક પર બતાવો",s2:"દર્દીનું ઓળખપત્ર આપો (આધાર/PAN)",s3:"ડેસ્કને પ્રી-ઑથોરાઇઝેશન મોકલવા કહો",s4:"રિક્વેસ્ટ નંબર લખી લો",s5:"દરેક કાગળની કૉપી રાખો",
+m1:"કૅશલેસ એટલે હોસ્પિટલમાં મારે કંઈ ચૂકવવું નહીં પડે.",e1:"કૅશલેસ એટલે વીમા કંપની હોસ્પિટલને સીધા પૈસા આપે, ફક્ત પૉલિસીમાં આવરી લીધેલા ખર્ચ માટે. કો-પેમેન્ટ, રૂમ ભાડાની કપાત અને કન્ઝ્યુમેબલ્સ તમારે ભરવા પડી શકે.",
+m2:"10% કો-પેમેન્ટમાં ₹1,00,000ના મંજૂર બિલ પર મારે ₹10,000 ભરવા પડે.",e2:"સાચું. કો-પેમેન્ટ એ દરેક ક્લેમનો તમારો નક્કી ભાગ છે.",
+m3:"રૂમ મર્યાદા કરતાં મોંઘો હોય તો મારે ફક્ત વધારાનું રૂમ ભાડું ભરવું પડે.",e3:"પૂરેપૂરું નહીં. ડૉક્ટર, નર્સિંગ અને OT ચાર્જ પણ એ જ પ્રમાણમાં કપાય છે. તેને પ્રપોર્શનેટ ડિડક્શન કહે છે.",
+m4:"વીમા કંપની ના પાડે તો હું ઇન્શ્યોરન્સ ઓમ્બડ્સમેન પાસે મફત જઈ શકું.",e4:"હા, પહેલાં વીમા કંપનીને ફરિયાદ કર્યા પછી. તે મફત છે, 1 વર્ષની અંદર, ₹50 લાખ સુધીના ક્લેમ માટે."},
+hi:{home:"होम",compare:"तुलना",policy:"मेरी पॉलिसी",hospital:"अस्पताल",help:"मदद",emergency:"इमरजेंसी",hello:"नमस्ते, राकेश जी",
+mayPay:"आपको अभी भी लगभग इतना देना पड़ सकता है",mayPayNote:"कैशलेस होने पर भी. आपके पिछले अनुमान के अनुसार.",estimate:"अनुमान",policySays:"पॉलिसी कहती है",ask:"अपनी बीमा कंपनी से पूछें",
+never:"ClearCover आपको कभी फ़ोन नहीं करेगा, न पैसे, बैंक जानकारी या OTP माँगेगा.",notInsurer:"हम बीमा कंपनी नहीं हैं. हम पॉलिसी नहीं बेचते.",
+dataPhone:"आपकी जानकारी आपके फ़ोन में ही रहती है.",start:"शुरू करें",pick:"अपनी भाषा चुनें",later:"आप इसे बाद में बदल सकते हैं",
+myth:"भ्रम",fact:"सच",next:"आगे",iq:"आपका परिणाम",cont:"ऐप में आगे बढ़ें",share:"WhatsApp पर शेयर करें",copy:"कॉपी",listen:"सुनें",
+youPay:"आप",insPays:"बीमा कंपनी",estimator:"बिल का अनुमान",checklist:"चेकलिस्ट",complain:"शिकायत",learn:"सीखें",settings:"सेटिंग्स",
+mythTitle:"भ्रम या सच?",mythSub:"अपना जवाब टैप करें. 4 छोटे कार्ड.",goingHosp:"अस्पताल जा रहे हैं?",goingSub:"देखें आपको कितना देना पड़ सकता है",
+emTitle:"यह कार्ड बीमा (TPA) डेस्क पर दिखाएँ",yourDecides:"यह अनुमान है. फ़ैसला आपकी बीमा कंपनी करेगी.",
+s1:"यह कार्ड बीमा (TPA) डेस्क पर दिखाएँ",s2:"मरीज़ का पहचान पत्र दें (आधार/PAN)",s3:"डेस्क से प्री-ऑथराइज़ेशन भेजने को कहें",s4:"रिक्वेस्ट नंबर लिख लें",s5:"हर काग़ज़ की कॉपी रखें",
+m1:"कैशलेस का मतलब है अस्पताल में मुझे कुछ नहीं देना.",e1:"कैशलेस का मतलब है बीमा कंपनी अस्पताल को सीधे पैसे देती है, सिर्फ़ उसके लिए जो पॉलिसी में कवर है. को-पेमेंट, रूम रेंट कटौती और कंज़्यूमेबल्स आपको देने पड़ सकते हैं.",
+m2:"10% को-पेमेंट में ₹1,00,000 के मंज़ूर बिल पर मुझे ₹10,000 देने होंगे.",e2:"सही. को-पेमेंट हर क्लेम का वह तय हिस्सा है जो आप ख़ुद देते हैं.",
+m3:"कमरा लिमिट से महँगा हो तो मुझे सिर्फ़ ज़्यादा रूम रेंट देना होगा.",e3:"पूरा सही नहीं. डॉक्टर, नर्सिंग और OT चार्ज भी उसी अनुपात में कटते हैं. इसे प्रपोर्शनेट डिडक्शन कहते हैं.",
+m4:"बीमा कंपनी मना करे तो मैं बीमा लोकपाल (Ombudsman) के पास मुफ़्त जा सकता हूँ.",e4:"हाँ, पहले बीमा कंपनी से शिकायत करने के बाद. यह मुफ़्त है, 1 साल के अंदर, ₹50 लाख तक के क्लेम के लिए."}};
+const MYTHS=[[1,false],[2,true],[3,false],[4,true]];
+
+/* ---------- sample policy (Appendix A) ---------- */
+const P={insurer:"Sample Health Insurance Co.",product:"Family Care Floater (Sample)",no:"SMP-2026-004512",si:500000,siAvail:500000,validTill:"31 Mar 2027",copay:10,roomPct:1,
+tpa:"Sample TPA Services",tpaHelp:"1800-000-0000",insHelp:"1800-000-1111",gro:"grievance@sample-insurer.example",
+members:[["Rakesh","Self",41],["Meena","Spouse",38],["Aarav","Son",12],["Kamla","Mother",66]]};
+
+/* ---------- glossary (Appendix B) ---------- */
+const G=[
+["cashless","Cashless","કૅશલેસ","कैशलेस","Insurer pays the network hospital directly for what your policy covers.","Bill ₹1,00,000; insurer approves ₹85,000; you pay ₹15,000 at discharge.","cashless kashless bina paise","credit_card_off"],
+["reimb","Reimbursement","રિઈમ્બર્સમેન્ટ","रीइंबर्समेंट","You pay the hospital first, then claim the money back.","You pay ₹60,000; insurer later repays the approved amount.","reimburse paisa wapas claim back","currency_exchange"],
+["si","Sum insured","સમ ઇન્શ્યોર્ડ","सम इंश्योर्ड","The maximum the insurer pays in a policy year.","₹5,00,000 cover: bills above this are yours.","cover coverage sum assured","shield"],
+["premium","Premium","પ્રીમિયમ","प्रीमियम","The amount you pay every year to keep the policy active.","₹12,000 per year for your family.","premium kist hapto","event_repeat"],
+["copay","Co-payment","કો-પેમેન્ટ","को-पेमेंट","Fixed share of every claim that you pay yourself.","10% co-pay on ₹1,00,000 → you pay ₹10,000.","copay co pay ko pement kopay","percent"],
+["deduct","Deductible","ડિડક્ટિબલ","डिडक्टिबल","Amount you pay first before the insurer starts paying.","₹25,000 deductible on ₹1,00,000 → insurer pays up to ₹75,000.","deductible katauti","remove_circle"],
+["room","Room rent limit","રૂમ ભાડાની મર્યાદા","रूम रेंट लिमिट","The most the policy pays per day for your hospital room.","Limit ₹5,000/day; room ₹8,000 → you pay more (see proportionate deduction).","room rent room bhadu kamra kiraya bhada","bed"],
+["prop","Proportionate deduction","પ્રપોર્શનેટ ડિડક્શન","प्रपोर्शनेट डिडक्शन","If your room costs more than allowed, related charges are cut in the same ratio.","₹5,000 of ₹8,000 (62.5%) → doctor and OT paid at 62.5%.","proportion room cut katauti","pie_chart"],
+["sub","Sub-limit","સબ-લિમિટ","सब-लिमिट","A smaller cap for a specific treatment inside your sum insured.","Delivery sub-limit ₹25,000; bill ₹60,000 → about ₹35,000 is yours.","sublimit limit delivery limit","vertical_align_top"],
+["wait","Waiting period","વેઇટિંગ પીરિયડ","वेटिंग पीरियड","Time after buying before certain treatments are paid.","2-year wait for cataract: surgery in year 1 is not paid.","waiting intezaar rah jovano samay","hourglass"],
+["ped","Pre-existing disease (PED)","પહેલાંની બીમારી (PED)","पहले से मौजूद बीमारी (PED)","Illness you had before buying; paid only after its waiting period.","Diabetes before purchase → covered after 36 months (as per policy).","ped purani bimari juni bimari","history"],
+["excl","Exclusions","એક્સક્લુઝન","एक्सक्लूज़न","Treatments or items your policy never pays for.","Cosmetic surgery excluded → full cost is yours.","exclusion not covered shamil nahi","block"],
+["cons","Consumables / non-payables","કન્ઝ્યુમેબલ્સ","कंज़्यूमेबल्स","Items like gloves, masks, toiletries many policies don't pay.","₹4,000 consumables → you pay ₹4,000.","consumables non payable saman","inventory_2"],
+["tpa","TPA","ટીપીએ (TPA)","टीपीए (TPA)","Third Party Administrator: handles claims for your insurer.","Hospital desk sends your papers to the TPA.","tpa tpa desk","support_agent"],
+["preauth","Pre-authorisation","પ્રી-ઑથોરાઇઝેશન","प्री-ऑथराइज़ेशन","Approval the hospital asks from insurer/TPA before cashless treatment.","Hospital sends request; you get a reference number.","pre auth preauth approval manjuri","approval"],
+["network","Network hospital","નેટવર્ક હોસ્પિટલ","नेटवर्क अस्पताल","Hospital with a cashless agreement with your insurer.","Non-network → usually pay first, then claim.","network empanelled list hospital","local_hospital"],
+["floater","Floater","ફ્લોટર","फ्लोटर","One sum insured shared by all family members.","₹5,00,000 shared; one uses ₹3,00,000 → ₹2,00,000 left.","floater family policy","family_restroom"],
+["griev","Grievance","ફરિયાદ (Grievance)","शिकायत (Grievance)","A formal complaint to your insurer.","Write to the Grievance Officer with your claim number.","complaint shikayat fariyad","report"],
+["bima","Bima Bharosa","બીમા ભરોસા","बीमा भरोसा","IRDAI's system to register and track insurance complaints.","Use it if the insurer doesn't resolve your complaint.","bima bharosa irdai complaint","gavel"],
+["omb","Insurance Ombudsman","ઇન્શ્યોરન્સ ઓમ્બડ્સમેન","बीमा लोकपाल (Ombudsman)","Free, independent office that settles disputes with insurers.","₹2,00,000 claim rejected → approach within 1 year.","ombudsman lokpal","balance"]];
+const gTerm=(g,l)=>l==='en'?g[1]:`${g[l==='gu'?2:3]} (${g[1]})`;
+
+/* ---------- BR-01 estimator ---------- */
+function estimate(x){
+  const c=x.c, total=Object.values(c).reduce((a,b)=>a+b,0);
+  if(x.excluded||x.waiting) return {total,insurer:0,user:total,type:'LIKELY_NOT_PAYABLE',lines:[]};
+  const nonPay=c.nonMedical+(x.consCovered?0:c.consumables);
+  const elig=x.roomLimit.type==='pctOfSI'?x.si*x.roomLimit.value/100:x.roomLimit.type==='fixedPerDay'?x.roomLimit.value:Infinity;
+  const ratio=x.roomPerDay>elig?elig/x.roomPerDay:1;
+  const assoc=c.room+c.doctorFees+c.nursing+c.otCharges+(x.icuProp?c.icu:0);
+  const nonAssoc=c.pharmacy+c.diagnostics+c.implants+(x.icuProp?0:c.icu);
+  let adm=assoc*ratio+nonAssoc; const roomEff=assoc*(1-ratio); let subEff=0;
+  if(x.subLimit!=null&&adm>x.subLimit){subEff=adm-x.subLimit;adm=x.subLimit}
+  const after=adm*(1-x.copay/100), insurer=Math.min(after,x.siAvail);
+  return {total,insurer,user:total-insurer,type:'ESTIMATE',ratio,elig,admissible:adm,
+    lines:{roomRentEffect:roomEff,copay:adm-after,nonPayable:nonPay,subLimitEffect:subEff,sumInsuredCapEffect:after-insurer}};
+}
+window.ccEstimate=estimate;
+
+/* ---------- state ---------- */
+const S={lang:ls.get('lang',(navigator.language||'en').slice(0,2)),onboard:ls.get('onboard',0),tab:'home',hosp:'est',helpSeg:'complain',
+mi:0,ans:[],pts:ls.get('pts',0),badges:ls.get('badges',[]),checks:ls.get('checks',{}),ckMode:'planned',flip:false,size:ls.get('size','large'),
+est:{type:'surgery',roomPerDay:8000,days:3,doctorFees:30000,nursing:6000,otCharges:20000,pharmacy:15000,diagnostics:8000,consumables:4000,nonMedical:1000,implants:0,icu:0,waiting:false,excluded:false,delivery:'normal'},
+lastPay:ls.get('lastPay',42300),ladder:ls.get('ladder',0),q:'',fc:0,fcFlip:false,
+letter:{name:'Rakesh',patient:'Kamla',hospital:'',claim:'',amount:'',issue:'part of my claim was not paid'}};
+if(!T[S.lang])S.lang='en';
+const t=k=>T[S.lang][k]??T.en[k];
+const award=(n,b)=>{S.pts+=n;ls.set('pts',S.pts);if(b&&!S.badges.includes(b)){S.badges.push(b);ls.set('badges',S.badges)}};
+
+/* ---------- helpers ---------- */
+let tt;function toast(m){clearTimeout(tt);document.querySelector('.toast')?.remove();const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=m;$('#phone').append(d);tt=setTimeout(()=>d.remove(),2400)}
+async function copy(txt){try{await navigator.clipboard.writeText(txt);toast('Copied. Paste it in WhatsApp or SMS.')}catch(e){toast('Copy blocked here. Long-press the text to copy.')}}
+const wa=txt=>`https://wa.me/?text=${encodeURIComponent(txt)}`;
+const shareBtns=txt=>`<div class="row2" style="margin-top:12px"><a class="btn sm" href="${wa(txt)}" target="_blank" rel="noopener"><span class="ms">share</span>${t('share')}</a><button class="btn ghost sm" data-copy="${esc(txt)}"><span class="ms">content_copy</span>${t('copy')}</button></div>`;
+function speak(txt){
+  const L={en:'en-IN',gu:'gu-IN',hi:'hi-IN'}[S.lang];
+  try{const vs=speechSynthesis.getVoices();const has=vs.length===0||vs.some(v=>v.lang.replace('_','-').startsWith(L.slice(0,2)));
+    if(!has){toast('Audio not available on this phone for this language.');return}
+    speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang=L;u.rate=.92;speechSynthesis.speak(u);award(1,'Good listener')}catch(e){toast('Audio not available on this phone.')}
+}
+const trust=k=>k==='p'?`<span class="trust" style="color:var(--info)"><span class="ms">info</span>${t('policySays')}</span>`:k==='e'?`<span class="trust" style="color:var(--cau)"><span class="ms">calculate</span>${t('estimate')}</span>`:`<span class="trust" style="color:var(--primary)"><span class="ms">call</span>${t('ask')}</span>`;
+const chip=k=>({cov:`<span class="chip c-cov"><span class="ms fill">check_circle</span>Covered</span>`,cau:`<span class="chip c-cau"><span class="ms fill">error</span>Limit applies</span>`,nc:`<span class="chip c-nc"><span class="ms fill">cancel</span>Not covered</span>`,info:`<span class="chip c-info"><span class="ms fill">info</span>Check</span>`})[k];
+
+/* ---------- screens ---------- */
+function top(){return `<header class="top"><div class="brand"><i><span class="ms fill" style="font-size:18px">verified_user</span></i>ClearCover</div>
+<span class="pts" title="Learning points"><span class="ms fill" style="font-size:18px">stars</span>${S.pts}</span>
+<button class="icon-btn" data-act="lang" aria-label="Change language"><span class="ms">language</span></button>
+<button class="icon-btn" data-act="settings" aria-label="${t('settings')}"><span class="ms">settings</span></button></header>`}
+
+function scrLang(){return `<main><div style="padding:24px 4px"><div class="brand" style="font-size:28px;margin-bottom:28px"><i style="width:40px;height:40px"><span class="ms fill">verified_user</span></i>ClearCover</div>
+<h2>${t('pick')}</h2>${[['gu','ગુજરાતી'],['hi','हिन्दी'],['en','English']].map(([k,n])=>`<button class="lang-opt" lang="${k}" data-lang="${k}" aria-pressed="${S.lang===k}">${n}<span class="ms">${S.lang===k?'radio_button_checked':'radio_button_unchecked'}</span></button>`).join('')}
+<p class="cap">${t('later')}</p><button class="btn" data-act="toTrust">${t('next')}<span class="ms">arrow_forward</span></button></div></main>`}
+
+function scrTrust(){return `<main><div style="padding:8px 0"><svg viewBox="0 0 320 150" width="100%" aria-hidden="true"><rect x="0" y="0" width="320" height="150" rx="20" fill="var(--pc)"/>
+<g fill="var(--primary)"><circle cx="110" cy="62" r="18"/><rect x="88" y="84" width="44" height="50" rx="16"/><circle cx="160" cy="54" r="20" fill="#0b3f44"/><rect x="136" y="78" width="48" height="56" rx="18" fill="#0b3f44"/><circle cx="208" cy="72" r="14"/><rect x="192" y="90" width="32" height="44" rx="12"/></g>
+<path d="M248 30l28 10v22c0 20-12 32-28 38-16-6-28-18-28-38V40z" fill="var(--accent)"/><path d="M237 62l8 8 15-16" stroke="#1D2430" stroke-width="5" fill="none" stroke-linecap="round"/></svg>
+<h2 style="margin-top:16px">Understand your health policy in your language</h2>
+${[['storefront_off'.replace('_off',''),t('notInsurer')],['phonelink_lock',t('dataPhone')],['gpp_good',t('never')]].map(([i,s])=>`<div class="card" style="display:flex;gap:12px;align-items:flex-start;margin-bottom:10px"><span class="ms" style="color:var(--primary)">${i}</span><span>${s}</span></div>`).join('')}
+<div class="card"><h3 style="font-size:17px">Your consent</h3><div class="sw" style="border:0"><span>Store my policy details on this phone <small class="cap" style="display:block">Needed to show your card offline</small></span><input type="checkbox" checked disabled aria-label="Store policy (needed)"></div>
+<div class="sw"><span>Share anonymous usage for research <small class="cap" style="display:block">Optional. Off by default</small></span><input type="checkbox" aria-label="Research consent"></div></div>
+<button class="btn" data-act="toMyth">${t('start')}</button></div></main>`}
+
+function scrMyth(){
+  const done=S.ans.length, i=S.mi;
+  if(i>=MYTHS.length){const sc=S.ans.filter(Boolean).length;
+    return `<main><div style="text-align:center;padding:20px 0"><svg width="160" height="160" viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="66" fill="none" stroke="var(--border)" stroke-width="14"/><circle cx="80" cy="80" r="66" fill="none" stroke="var(--accent)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${414*sc/4} 414" transform="rotate(-90 80 80)"/><text x="80" y="92" text-anchor="middle" font-size="40" font-weight="800" fill="var(--ink)">${sc}/4</text></svg>
+    <h2>${t('iq')}: ${['Worth a closer look','Worth a closer look','A good start','Well informed','Well informed'][sc]}</h2>
+    <p class="muted">About one in three people in our research believed card 1. Cashless is not the same as free. ClearCover shows you the amount before the hospital does.</p>
+    <button class="btn" data-act="finishOnboard">${t('cont')}<span class="ms">arrow_forward</span></button></div></main>`}
+  const [n,isFact]=MYTHS[i], a=S.ans[i];
+  return `<main><h2>${t('mythTitle')}</h2><p class="cap">${t('mythSub')}</p><div class="prog">${MYTHS.map((_,j)=>`<i class="${j<done?'d':''}"></i>`).join('')}</div>
+  <div class="myth ${a===undefined?'':a?'ok':'bad'}" aria-live="polite"><div class="q">"${t('m'+n)}"</div>
+  ${a===undefined?'':`<div style="font-weight:800;font-size:20px;color:${a?'var(--cov)':'var(--nc)'}">${a?'Correct!':'Not quite'} · ${isFact?t('fact'):t('myth')}</div><div>${t('e'+n)}</div>`}</div>
+  <div class="row2" style="margin-top:16px">${a===undefined?`<button class="btn ghost" data-myth="0"><span class="ms">cancel</span>${t('myth')}</button><button class="btn" data-myth="1"><span class="ms">check_circle</span>${t('fact')}</button>`:
+  `<button class="btn ghost sm" data-say="${esc(t('m'+n)+'. '+t('e'+n))}"><span class="ms">volume_up</span>${t('listen')}</button><button class="btn" data-act="mythNext">${t('next')}<span class="ms">arrow_forward</span></button>`}</div></main>`}
+
+function scrHome(){return `<main><section class="hero"><div class="cap">Family Care Floater · Sample</div><h2>${t('hello')}</h2><div class="hm"><div><span>Cover</span><b>₹5,00,000</b></div><div><span>Co-pay</span><b>10%</b></div><div><span>Room limit</span><b>₹5,000/day</b></div></div></section>
+<button class="btn emg" data-act="emg"><span class="ms fill">emergency</span>${t('emergency')}</button>
+<div class="card" style="margin-top:14px"><div class="cap" style="font-weight:600">${t('mayPay')}</div><div class="big">${fmt(r100(S.lastPay))}</div>
+<div class="cap">${t('mayPayNote')}</div><div class="bar" aria-hidden="true"><i style="width:${(1-S.lastPay/108000)*100}%;background:var(--primary)"></i><i style="width:${S.lastPay/108000*100}%;background:var(--nc)"></i></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">${trust('e')}<button class="linkish" data-tab="hospital">Recalculate</button></div></div>
+<div class="tiles">
+<button class="tile" data-tab="hospital"><span class="ms">local_hospital</span>${t('goingHosp')}<span class="cap" style="font-weight:400">${t('goingSub')}</span></button>
+<button class="tile" data-tab="policy"><span class="ms">badge</span>${t('policy')}<span class="cap" style="font-weight:400">Card, limits, family</span></button>
+<button class="tile" data-cmp="fit"><span class="ms">person_search</span>Fit check<span class="cap" style="font-weight:400">What cover suits your family</span></button>
+<button class="tile" data-cmp="ins"><span class="ms">query_stats</span>Compare insurers<span class="cap" style="font-weight:400">Public IRDAI data, A to Z</span></button>
+<button class="tile" data-act="myth"><span class="ms">quiz</span>${t('mythTitle')}<span class="cap" style="font-weight:400">4-card cashless check</span></button>
+<button class="tile" data-go="help:complain"><span class="ms">campaign</span>${t('complain')}<span class="cap" style="font-weight:400">The right way, step by step</span></button></div>
+<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h3 style="margin:0">Your rights as a policyholder</h3><span class="status">IRDAI 2024</span></div>
+<div class="rights"><div><b>1 hour</b><span>for the insurer to decide a cashless request</span></div><div><b>3 hours</b><span>for final approval after the hospital's discharge request</span></div><div><b>14 days</b><span>for the insurer to resolve your complaint</span></div><div><b>Free</b><span>Insurance Ombudsman, claims up to ₹50 lakh</span></div></div>
+<p class="cap" style="margin:10px 0 0">From IRDAI's Master Circular on Protection of Policyholders' Interests 2024 and the Insurance Ombudsman Rules 2017. <button class="linkish" data-go="help:rules" style="min-height:0;font-size:14px">See compliance</button></p></div>
+<div class="neutral"><span class="ms">gpp_good</span><span>${t('never')}</span></div></main>`}
+
+function scrPolicy(){const card=`Policy card (ClearCover)\nInsurer: ${P.insurer}\nPolicy no: ${P.no}\nMembers: ${P.members.map(m=>m[0]).join(', ')}\nTPA helpline: ${P.tpaHelp}\nInsurer helpline: ${P.insHelp}`;
+return `<main><h2>${t('policy')}</h2>
+<div class="flip ${S.flip?'on':''}" data-act="flip" role="button" tabindex="0" aria-label="Policy card, tap to flip"><div class="in">
+<div class="face"><span class="sample">Sample – not a real policy</span><small>${P.insurer}</small><div style="font-weight:700">${P.product}</div><div style="margin-top:auto"><small>Policy number</small><div class="pn">${P.no}</div></div><div style="display:flex;justify-content:space-between"><small>Valid till ${P.validTill}</small><small>Tap to flip ↻</small></div></div>
+<div class="face back"><small>Members</small>${P.members.map(m=>`<div style="display:flex;justify-content:space-between"><span>${m[0]} · ${m[1]}</span><span>${m[2]} yrs</span></div>`).join('')}<div style="margin-top:auto"><small>TPA: ${P.tpa}</small><div style="font-weight:800;font-size:20px">${P.tpaHelp}</div></div></div></div></div>
+<div class="row2"><button class="btn ghost sm" data-copy="${P.no}"><span class="ms">content_copy</span>Copy policy no.</button><button class="btn ghost sm" data-copy="${P.tpaHelp}"><span class="ms">call</span>TPA ${P.tpaHelp}</button></div>
+${shareBtns(card)}
+<div class="card" style="margin-top:16px;background:var(--covBg);border-color:transparent"><div class="cap" style="font-weight:600;color:var(--cov)">What your policy protects you from</div><div style="font-size:30px;font-weight:800;color:var(--cov)">${fmt(P.si)}<span style="font-size:16px"> (5 lakh)</span></div><div>hospital bills for your family of 4, every policy year. Read the limits below so nothing surprises you.</div><div style="margin-top:6px">${trust('p')}</div></div>
+<div class="card">${[
+['check_circle','Covered',[['Hospital stay over 24 hours','cov','Room, doctor, nursing, OT, medicines','p','si'],['Day-care procedures','cov','Treatments that need under 24 hours','a','']]],
+['cancel','Not covered (exclusions)',[['Cosmetic surgery','nc','Full cost is yours','p','excl'],['Dental, unless due to accident','nc','','p','excl'],['Gloves, toiletries, other non-medical items','nc','Example: ₹4,000 of consumables → you pay ₹4,000','p','cons']]],
+['hourglass','Waiting periods',[['First 30 days (except accidents)','cau','Illness in the first month is not paid','p','wait'],['Illness you had before (PED): 36 months','cau','','p','ped'],['Specific illnesses: 24 months','cau','Example: cataract in year 1 is not paid','p','wait'],['Maternity: 24 months','cau','','p','wait']]],
+['tune','Limits',[['Co-payment 10% (Page 4, Clause 3.2)','cau','Approved ₹1,00,000 → you pay ₹10,000','p','copay'],['Room rent: 1% of sum insured = ₹5,000/day (Page 3, Clause 2.1)','cau','Room ₹8,000 → doctor & OT also cut to 62.5%','p','prop'],['Normal delivery ₹25,000 · Caesarean ₹40,000 · Cataract ₹30,000/eye','cau','','p','sub']]],
+['receipt_long','How to claim',[['Network hospital: cashless via TPA desk','info','Show card → pre-authorisation → note number','p','preauth'],['Other hospital: pay, then claim back','info','Keep all bills and the discharge summary','p','reimb']]],
+['campaign','How to complain',[['Insurer → Bima Bharosa → Ombudsman','info','Open the complaint assistant in Help','a','griev']]]
+].map(([ic,h,rows],j)=>`<details class="sec" ${j<2?'open':''}><summary><span class="ms" style="color:var(--primary)">${ic}</span>${h}</summary>${rows.map(([a,c,b,tr,g])=>`<div class="item"><div class="h"><span style="font-weight:600">${a}</span>${chip(c)}</div>${b?`<div class="cap">${b}</div>`:''}<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">${trust(tr)}${g?`<button class="linkish" data-term="${g}">What's this?</button>`:''}</div></div>`).join('')}</details>`).join('')}</div>
+<p class="cap">Missing something? Fields you haven't added show "Not added yet – Ask your insurer". We never guess.</p></main>`}
+
+function estInput(){const e=S.est, sub=e.type==='delivery'?(e.delivery==='normal'?25000:40000):null;
+  const room=e.roomPerDay*e.days;
+  return {si:P.si,siAvail:P.siAvail,copay:P.copay,roomLimit:{type:'pctOfSI',value:P.roomPct},roomPerDay:e.roomPerDay,subLimit:sub,waiting:e.waiting,excluded:e.excluded,consCovered:false,icuProp:false,
+    c:{room,icu:e.icu,doctorFees:e.doctorFees,nursing:e.nursing,otCharges:e.otCharges,pharmacy:e.pharmacy,diagnostics:e.diagnostics,implants:e.implants,consumables:e.consumables,nonMedical:e.nonMedical}}}
+
+function estResult(){const r=estimate(estInput()), u=r100(r.user), pct=r.total?r.user/r.total:0;
+  const face=pct<.15?['c-cov','Low share for you']:pct<.35?['c-cau','Plan ahead for this amount']:['c-nc','High share for you: ask before admission'];
+  if(r.type==='LIKELY_NOT_PAYABLE') return `<div class="card" style="border-color:var(--nc)"><span class="chip c-nc"><span class="ms fill">cancel</span>Likely not payable</span><div class="big" style="margin-top:8px">${fmt(r100(r.user))}</div><p><b>Your policy may not pay for this. Ask your insurer before admission.</b></p>${trust('a')}</div>`;
+  const L=r.lines, reasons=[['roomRentEffect','Room-rent cut',`Your room is above ${fmt(r.elig)}/day, so room, doctor, nursing and OT are paid at ${Math.round(r.ratio*1000)/10}%`,'prop'],['subLimitEffect','Sub-limit','Delivery is capped by your policy','sub'],['copay','Co-payment 10%','Your fixed share of the approved amount','copay'],['nonPayable','Consumables & non-medical','Gloves, masks, toiletries are not paid','cons'],['sumInsuredCapEffect','Above your sum insured','Bills above your cover are yours','si']].filter(([k])=>L[k]>0.5);
+  return `<div class="card" aria-live="polite"><div class="eyebrow">You may pay about</div><div class="big">${fmt(u)}</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px"><span class="chip ${face[0]}" style="padding-left:8px">${face[1]}</span><span class="cap">${lakh(u)?lakh(u).trim()+' · ':''}${Math.round(pct*100)}% of the bill</span></div>
+  <div class="bar" role="img" aria-label="Insurer ${fmt(r.insurer)}, you ${fmt(r.user)}"><i style="width:${100-pct*100}%;background:var(--primary)"></i><i style="width:${pct*100}%;background:var(--nc)"></i></div>
+  <div class="legend"><span><i class="dot" style="background:var(--primary)"></i>${t('insPays')} <b class="money">${fmt(r100(r.insurer))}</b></span><span><i class="dot" style="background:var(--nc)"></i>${t('youPay')} <b class="money">${fmt(u)}</b></span></div>
+  <ul class="lines">${reasons.map(([k,h,why,g])=>`<li><span>${h}<small>${why} · <button class="linkish" data-term="${g}" style="min-height:0;font-size:14px">explain</button></small></span><b class="money">${fmt(L[k])}</b></li>`).join('')}<li><span>Total hospital bill</span><b class="money">${fmt(r.total)}</b></li></ul>
+  <div style="margin-top:8px">${trust('e')} <span class="cap">· ${t('yourDecides')}</span></div>
+  ${shareBtns(`ClearCover estimate (sample policy)\nHospital bill: ${fmt(r.total)}\nInsurer may pay: ${fmt(r100(r.insurer))}\nWe may pay about: ${fmt(u)}\nThis is an estimate. The insurer decides.`)}</div>`}
+
+function scrHospital(){const e=S.est;return `<main><h2>${t('hospital')}</h2>
+<div class="seg" role="group"><button aria-pressed="${S.hosp==='est'}" data-hosp="est">${t('estimator')}</button><button aria-pressed="${S.hosp==='chk'}" data-hosp="chk">${t('checklist')}</button></div>
+${S.hosp==='est'?`<div class="card"><h3>What you may still pay</h3><p class="cap" style="margin-top:0">Enter the hospital's estimate. See which part your policy may not pay, and why.</p>
+<div class="chips" role="group" aria-label="Treatment type">${[['surgery','Planned surgery'],['delivery','Delivery'],['medical','Medical admission'],['other','Other']].map(([k,n])=>`<button data-etype="${k}" aria-pressed="${e.type===k}">${n}</button>`).join('')}</div>
+${e.type==='delivery'?`<div class="chips" style="margin-top:8px">${[['normal','Normal'],['caes','Caesarean']].map(([k,n])=>`<button data-deliv="${k}" aria-pressed="${e.delivery===k}">${n}</button>`).join('')}</div>`:''}
+<label class="f" for="rpd">Room rent per day: <span class="money" id="rpdv">${fmt(e.roomPerDay)}</span> <span class="cap">(your limit ₹5,000)</span></label><input id="rpd" type="range" min="2000" max="15000" step="500" value="${e.roomPerDay}" data-est="roomPerDay">
+<label class="f" for="days">Days in hospital: <span id="daysv">${e.days}</span></label><input id="days" type="range" min="1" max="10" value="${e.days}" data-est="days">
+<div class="sw"><span>Policy bought less than 2 years ago / waiting period applies</span><input type="checkbox" data-est="waiting" ${e.waiting?'checked':''}></div>
+<div class="sw"><span>Treatment is in the exclusions list</span><input type="checkbox" data-est="excluded" ${e.excluded?'checked':''}></div>
+<details class="sec"><summary><span class="ms" style="color:var(--primary)">edit_note</span>Edit bill items from the hospital estimate</summary><div class="grid2">${[['doctorFees','Doctor fees'],['nursing','Nursing'],['otCharges','OT charges'],['pharmacy','Medicines'],['diagnostics','Tests'],['consumables','Consumables'],['nonMedical','Non-medical'],['implants','Implants'],['icu','ICU']].map(([k,n])=>`<div><label class="f" for="i_${k}">${n} (₹)</label><input id="i_${k}" type="number" inputmode="numeric" min="0" step="500" value="${e[k]}" data-est="${k}"></div>`).join('')}</div>
+<button class="btn ghost sm" style="margin:12px 0" data-act="resetEst"><span class="ms">restart_alt</span>Load sample bill</button></details></div>
+<div id="estOut">${estResult()}</div>
+<div class="card"><h3 style="font-size:17px"><span class="ms" style="color:var(--primary)">stethoscope</span> Trust your own doctor?</h3><p style="margin:0">If the hospital is not in your insurer's network, you can still go there. You pay first, then claim the money back (reimbursement). Keep every bill, the discharge summary and the doctor's advice. ${trust('a')}</p></div>`
+:scrCheck()}</main>`}
+
+const CK={planned:["Policy e-card or number","Patient photo ID (Aadhaar/PAN)","Policyholder ID if different","Doctor's admission advice","Past reports for this illness","Written hospital estimate","Confirm hospital is in network","Ask room eligibility under your policy","Ask what is not payable","Ask for pre-authorisation request number","Keep money ready for co-pay and non-payables"],
+emergency:["Policy number (ClearCover card)","Patient ID proof","Call TPA/insurer helpline","Inform the insurance desk within the time your policy states (often 24 hours)","Note pre-authorisation number","Keep all bills and papers"],
+discharge:["Ask for itemised final bill","Check unpaid items and reasons","Get discharge summary","Keep final approval/settlement letter","Anything unclear → Complaint assistant"]};
+function scrCheck(){const m=S.ckMode,items=CK[m],ch=S.checks[m]||[],p=ch.length/items.length;
+  const txt=`ClearCover checklist (${m})\n`+items.map((x,i)=>`${ch.includes(i)?'✓':'☐'} ${x}`).join('\n');
+  return `<div class="chips" style="margin-bottom:12px">${[['planned','Planned'],['emergency','Emergency'],['discharge','At discharge']].map(([k,n])=>`<button data-ck="${k}" aria-pressed="${m===k}">${n}</button>`).join('')}</div>
+  <div class="card"><div style="display:flex;gap:14px;align-items:center"><svg class="ring" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="34" fill="none" stroke="var(--border)" stroke-width="9"/><circle cx="42" cy="42" r="34" fill="none" stroke="var(--cov)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${213.6*p} 214" transform="rotate(-90 42 42)"/><text x="42" y="48" text-anchor="middle" font-size="18" font-weight="800" fill="var(--ink)">${ch.length}/${items.length}</text></svg>
+  <div><h3 style="margin:0">${p===1?'All set. You are ready.':'Tick as you go'}</h3><div class="cap">Saved on this phone</div></div></div>
+  ${items.map((x,i)=>`<label class="chk ${ch.includes(i)?'done':''}"><input type="checkbox" data-cki="${i}" ${ch.includes(i)?'checked':''}><span>${esc(x)}</span></label>`).join('')}${shareBtns(txt)}</div>`}
+
+function scrHelp(){return `<main><h2>${t('help')}</h2>
+<div class="seg"><button aria-pressed="${S.helpSeg==='complain'}" data-help="complain">${t('complain')}</button><button aria-pressed="${S.helpSeg==='learn'}" data-help="learn">${t('learn')}</button><button aria-pressed="${S.helpSeg==='rules'}" data-help="rules">Compliance</button></div>
+${S.helpSeg==='complain'?scrComplain():S.helpSeg==='rules'?scrRules():scrLearn()}</main>`}
+
+function scrComplain(){const L=S.letter,lv=S.ladder;
+  const letter=`To: Grievance Redressal Officer, ${P.insurer}\nSubject: Complaint about claim ${L.claim||'(claim no.)'} under policy ${P.no}\n\nI, ${L.name||'(your name)'}, am writing because ${L.issue} for ${L.patient||'(patient)'}, treated at ${L.hospital||'(hospital)'}. The amount in dispute is ${L.amount?fmt(+L.amount):'₹(amount)'}. I request a written explanation and a review of this decision. Copies of the policy, bills, discharge summary and settlement/rejection letter are attached.\n\nDate: ${new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}`;
+  const R=[['Your insurer\'s Grievance Officer',`Send the letter below to ${P.gro}. Insurers must reply within 14 days. Note your reference number.`,'Sent, and 14 days passed or I am unhappy'],
+  ['IRDAI Bima Bharosa','Register on bimabharosa.irdai.gov.in, call 155255 or 1800 4254 732, or email complaints@irdai.gov.in.','Still unresolved'],
+  ['Insurance Ombudsman (free)','Eligible if the insurer rejected or part-paid, or did not reply in 30 days; within 1 year of its decision; claim up to ₹50 lakh; not already in court. See cioins.co.in.','']];
+  return `<div class="card"><h3>Complaint ladder</h3><p class="cap" style="margin-top:0">Climb one step at a time. Each step unlocks the next.</p>
+  ${R.map(([h,d,b],i)=>`<div class="rung ${i<lv?'done':i>lv?'lock':''}"><span class="n">${i<lv?'<span class="ms">check</span>':i>lv?'<span class="ms">lock</span>':i+1}</span><div style="flex:1"><b>${h}</b><div class="cap">${d}</div>${i===lv&&b?`<button class="btn sm" style="margin-top:8px" data-act="climb">${b}</button>`:''}</div></div>`).join('')}
+  ${lv>0?`<button class="linkish" data-act="resetLadder">Start over</button>`:''}<p class="cap">Contacts last checked on 30 Nov 2026.</p></div>
+  <div class="card"><h3>Ready letter for step 1</h3>
+  <div class="grid2">${[['name','Your name'],['patient','Patient name'],['hospital','Hospital'],['claim','Claim number'],['amount','Amount in dispute (₹)']].map(([k,n])=>`<div><label class="f" for="l_${k}">${n}</label><input id="l_${k}" type="${k==='amount'?'number':'text'}" value="${esc(L[k])}" data-letter="${k}"></div>`).join('')}
+  <div><label class="f" for="l_issue">What happened?</label><select id="l_issue" data-letter="issue">${['part of my claim was not paid','my claim was rejected','my cashless request was denied','I was charged for items I was told were covered'].map(o=>`<option ${o===L.issue?'selected':''}>${o}</option>`).join('')}</select></div></div>
+  <p class="cap" style="margin-top:12px">Collect: policy copy, itemised bill, discharge summary, settlement or rejection letter.</p>
+  <pre class="letter" id="letterOut">${esc(letter)}</pre><button class="btn" data-copy="${esc(letter)}" id="letterCopy"><span class="ms">content_copy</span>Copy letter</button></div>`}
+
+
+const REG=[
+['gavel','Insurance distribution (IRDAI)','Only licensed intermediaries may solicit insurance. Registered web aggregators may not show ratings, rankings or "bestsellers", and leads are a regulated activity.','ClearCover sells nothing, quotes no premium and collects no leads. Insurers and plans are listed A to Z from public data, with no ranking or "best" labels. Fit check matches features to needs and never names a winner. A live launch would need legal review of these screens.','IRDAI (Insurance Advertisements & Disclosure) Regs 2000; IRDAI (Insurance Web Aggregators) Regs 2017','In force'],
+['description','Customer Information Sheet (CIS)','Insurers must give a CIS with every policy: key features, benefits, exclusions and claim steps, in a regional language on request.','The policy summary follows the CIS order and cites page and clause for every limit.','IRDAI Master Circular on Protection of Policyholders\' Interests 2024','In force'],
+['timer','Cashless timelines','Insurers must decide a cashless request within 1 hour and give final discharge approval within 3 hours of the hospital\'s request.','Shown in "Your rights" and in Emergency mode, so families know what to ask for.','IRDAI Master Circular on Health Insurance 2024','In force'],
+['campaign','Grievance route','Complain to the insurer first (reply due in 14 days). Then IRDAI Bima Bharosa (bimabharosa.irdai.gov.in, 155255 / 1800 4254 732). Then the Insurance Ombudsman: free, within 1 year, after rejection or 1 month without reply, claims up to ₹50 lakh.','The complaint ladder enforces this order. Contacts carry a "last checked" date. Draft Ombudsman amendment rules (Nov 2025) are being watched.','IRDAI policyholder.gov.in; Insurance Ombudsman Rules 2017 (amended 2023)','In force'],
+['lock','Personal data (DPDP)','A separate, plain consent notice stating each purpose; consent can be withdrawn; data deleted on request. Notice and consent duties apply from 13 May 2027.','Release 0.1 keeps data on the phone, has no server or analytics SDK, asks for no diagnosis, Aadhaar or bank details, and offers delete-all.','Digital Personal Data Protection Act 2023; DPDP Rules 2025 (notified 13 Nov 2025)','Phased to May 2027'],
+['query_stats','Public data and models','Figures shown come from IRDAI publications or named secondary compilations, each with its date. Data-driven suggestions must be explainable and their limits disclosed.','Every figure names its source. The regression model\'s full statistics, weaknesses and assumptions are shown in the Model report.','IRDAI Annual Report 2024-25; IRDAI Handbook 2024-25; ClearCover model card','Design rule'],
+['shield_person','Anti-fraud','IRDAI warns of fake calls and portals asking for money or OTPs.','ClearCover never calls, never asks for money, bank details or OTPs, and says so on first launch and in Emergency.','IRDAI public notices on spurious calls','Practice'],
+['accessibility_new','Accessibility','WCAG 2.1 AA, referenced by India\'s GIGW 3.0.','Large default text, 48 dp targets, colour never the only signal, works at 200% text size.','W3C WCAG 2.1; GIGW 3.0','Target'],
+['health_and_safety','Advice boundaries','No medical, legal or financial advice; no promise of claim approval.','Every statement carries "Policy says", "Estimate" or "Ask your insurer". Words like "guaranteed" are blocked.','ClearCover guardrails (spec BR-04, BR-09)','Design rule']];
+function scrRules(){return `<div class="card"><h3>How ClearCover stays compliant</h3><p class="cap" style="margin-top:0">What the rule says, what the app does, and the source. Checked on 30 Nov 2026. Not legal advice: a domain reviewer should confirm before launch.</p>
+${REG.map(([i,h,rule,how,src,st])=>`<div class="reg"><div class="lbl"><span class="ms">${i}</span>${h}<span class="status">${st}</span></div><p>${rule}</p><div class="how"><span class="ms fill">check_circle</span><span>${how}</span></div><div class="src">${src}</div></div>`).join('')}</div>`}
+/* ---------- Compare: public data, fit check, model ---------- */
+const MODEL={"n":50000,"n_train":40000,"n_test":10000,"target":"log(1+Premium Amount)","r2":0.00751,"adj_r2":0.00694,"f":13.14809,"f_p":0.0,"aic":120616.48521,"k":23,"test_r2":0.00416,"cv_r2_mean":0.00591,"cv_r2_sd":0.00149,"test_rmse_log":1.09228,"test_mae_raw":650.65915,"premium_median":872.0,"income_median_raw":23957.0,"coefs":[{"name":"const","b":6.56067,"se":0.02055,"t":319.31287,"p":0.0,"lo":6.5204,"hi":6.60094},{"name":"Age","b":0.00837,"se":0.00546,"t":1.53189,"p":0.12556,"lo":-0.00234,"hi":0.01908},{"name":"Annual Income","b":-0.05938,"se":0.00548,"t":-10.82894,"p":0.0,"lo":-0.07013,"hi":-0.04863},{"name":"Number of Dependents","b":-0.00406,"se":0.00546,"t":-0.7431,"p":0.45743,"lo":-0.01476,"hi":0.00665},{"name":"Number of Dependents missing","b":0.00521,"se":0.01888,"t":0.27592,"p":0.78261,"lo":-0.0318,"hi":0.04222},{"name":"Health Score","b":0.02537,"se":0.00546,"t":4.6454,"p":0.0,"lo":0.01467,"hi":0.03607},{"name":"Health Score missing","b":0.17965,"se":0.02305,"t":7.79349,"p":0.0,"lo":0.13447,"hi":0.22483},{"name":"Previous Claims","b":0.03788,"se":0.00548,"t":6.91852,"p":0.0,"lo":0.02715,"hi":0.04861},{"name":"Previous Claims missing","b":-0.03825,"se":0.01189,"t":-3.21749,"p":0.00129,"lo":-0.06156,"hi":-0.01495},{"name":"Insurance Duration","b":0.0005,"se":0.00546,"t":0.09195,"p":0.92674,"lo":-0.0102,"hi":0.0112},{"name":"Smoking Status: Yes","b":0.00058,"se":0.01093,"t":0.05285,"p":0.95785,"lo":-0.02084,"hi":0.02199},{"name":"Exercise Frequency: Monthly","b":0.00185,"se":0.0155,"t":0.1191,"p":0.9052,"lo":-0.02854,"hi":0.03223},{"name":"Exercise Frequency: Rarely","b":-0.01596,"se":0.01552,"t":-1.02852,"p":0.30371,"lo":-0.04637,"hi":0.01445},{"name":"Exercise Frequency: Weekly","b":-0.0149,"se":0.01545,"t":-0.96431,"p":0.33489,"lo":-0.04518,"hi":0.01538},{"name":"Location: Suburban","b":0.00362,"se":0.01338,"t":0.27053,"p":0.78675,"lo":-0.0226,"hi":0.02984},{"name":"Location: Urban","b":0.00766,"se":0.0134,"t":0.57139,"p":0.56774,"lo":-0.0186,"hi":0.03392},{"name":"Policy Type: Comprehensive","b":0.02742,"se":0.0134,"t":2.0457,"p":0.04079,"lo":0.00115,"hi":0.0537},{"name":"Policy Type: Premium","b":0.00905,"se":0.01344,"t":0.67386,"p":0.50041,"lo":-0.01728,"hi":0.03539},{"name":"Marital Status: Divorced","b":0.01331,"se":0.01351,"t":0.98535,"p":0.32446,"lo":-0.01317,"hi":0.03978},{"name":"Marital Status: Single","b":0.01293,"se":0.01344,"t":0.96233,"p":0.33589,"lo":-0.01341,"hi":0.03927},{"name":"Marital Status: Unknown","b":0.14353,"se":0.04477,"t":3.2057,"p":0.00135,"lo":0.05577,"hi":0.23128},{"name":"Occupation: Employed","b":0.00864,"se":0.01508,"t":0.5732,"p":0.56651,"lo":-0.02091,"hi":0.0382},{"name":"Occupation: Self-Employed","b":0.00481,"se":0.01506,"t":0.31914,"p":0.74962,"lo":-0.02471,"hi":0.03432},{"name":"Occupation: Unemployed","b":0.04862,"se":0.01513,"t":3.21361,"p":0.00131,"lo":0.01897,"hi":0.07828}],"meta":{"Age":{"median":41.0,"mean":41.19748,"sd":13.40246,"log":false},"Annual Income":{"median":10.08406,"mean":9.78019,"sd":1.32999,"log":true},"Number of Dependents":{"median":2.0,"mean":2.01394,"sd":1.34871,"log":false},"Health Score":{"median":24.58359,"mean":25.54027,"sd":11.83242,"log":false},"Previous Claims":{"median":1.0,"mean":1.00366,"sd":0.82199,"log":false},"Insurance Duration":{"median":5.0,"mean":5.0188,"sd":2.60686,"log":false}},"base":{"Smoking Status":"No","Exercise Frequency":"Daily","Location":"Rural","Policy Type":"Basic","Marital Status":"Married","Occupation":"Unknown"},"cls":{"threshold_premium":873.0,"accuracy":0.5247,"precision":0.5209,"recall":0.5309,"f1":0.5259,"auc":0.537,"cm":[[2611,2424],[2329,2636]],"n":10000,"roc":[[0.0,0.0],[0.0242,0.0268],[0.0475,0.0532],[0.0709,0.0854],[0.0941,0.1132],[0.1184,0.1454],[0.143,0.1698],[0.1708,0.1966],[0.1968,0.2216],[0.2199,0.2489],[0.2427,0.2759],[0.2671,0.3031],[0.2929,0.3325],[0.3164,0.3597],[0.342,0.3809],[0.3627,0.4054],[0.3857,0.4326],[0.4085,0.4572],[0.4342,0.483],[0.4588,0.511],[0.486,0.5366],[0.511,0.5676],[0.5376,0.5954],[0.5639,0.6224],[0.5889,0.6491],[0.6127,0.6743],[0.6413,0.6995],[0.6709,0.7231],[0.6983,0.7474],[0.7217,0.7704],[0.7478,0.7958],[0.7748,0.8165],[0.8,0.8405],[0.8244,0.864],[0.8491,0.8846],[0.8759,0.9059],[0.9084,0.9303],[0.9349,0.9525],[0.967,0.9782],[1.0,1.0]]},"pc":{"classes":["Basic","Comprehensive","Premium"],"accuracy":0.3306,"f1_macro":0.3263,"precision_macro":0.3295,"recall_macro":0.3298,"auc_ovr":0.5028,"majority":0.3374}};
+/* name, type, health ICR 23-24, 24-25 (IRDAI AR Statement 10), solvency Mar-25 (Statement 12), claims settled % by number all lines (Algates from IRDAI), % paid within 3 months all lines (IRDAI Handbook via News4Bharat) */
+const INS=[["Acko General","Private",56.91,57.82,2.30,98,99.98],["Aditya Birla Health","Standalone",68.31,71.50,1.84,95.68,100],["Bajaj Allianz General","Private",84.96,87.31,3.25,95.04,98.56],["Care Health","Standalone",57.69,64.53,1.68,96.74,null],["Cholamandalam MS General","Private",66.67,73.04,2.18,87.8,93.63],["Future Generali India","Private",84.62,95.29,1.96,96.7,96.86],["Galaxy Health","Standalone",null,null,4.70,null,100],["Go Digit General","Private",93.87,83.78,2.24,94.27,96.91],["HDFC ERGO General","Private",80.98,84.85,2.00,97.37,98.85],["ICICI Lombard General","Private",78.85,82.24,2.69,85.82,98.45],["IFFCO Tokio General","Private",107.46,83.74,1.85,90.17,85.27],["Liberty General","Private",79.92,92.99,1.75,92.56,97.91],["Magma General","Private",87.46,85.54,2.02,89.36,97.04],["ManipalCigna Health","Standalone",63.78,74.81,1.76,93.7,null],["Narayana Health","Standalone",null,null,1.61,null,100],["National Insurance","Public",90.83,96.05,-0.67,89.45,91.79],["Navi General","Private",59.40,101.89,4.56,80.34,96.86],["New India Assurance","Public",105.87,100.98,1.91,98.44,91.75],["Niva Bupa Health","Standalone",59.02,61.22,3.03,92.39,100],["Oriental Insurance","Public",101.96,102.58,-1.03,93.33,90.17],["Raheja QBE General","Private",106.27,105.12,1.72,97,94.21],["Reliance General","Private",89.42,87.34,1.59,96.03,99.32],["Royal Sundaram General","Private",92.06,95.56,2.20,90.25,95.82],["SBI General","Private",87.86,82.19,2.03,87.7,97.51],["Shriram General","Private",47.47,74.55,3.51,95.69,89.32],["Star Health and Allied","Standalone",66.47,70.30,2.21,86.34,null],["Tata AIG General","Private",77.94,76.24,1.81,97.07,94.14],["United India Insurance","Public",109.23,97.51,-0.65,95.11,95.26],["Universal Sompo General","Private",105.76,97.12,1.97,94.38,94.42],["Zuno General","Private",88.45,90.12,1.58,88.3,98.13],["Zurich Kotak General","Private",59.06,70.69,5.73,96.06,98.12]];
+/* insurer, plan, room-rent cap, co-pay, PED wait yrs, maternity, restoration, NCB, SI min, SI max (lakh), pre/post days, insurer key in INS */
+const PLANS=[["Aditya Birla","Activ One MAX",0,"Nil",3,"Add-on","Yes","100% per yr",2,600,"60 / 180","Aditya Birla Health"],["Bajaj Allianz","Health Guard Platinum",0,"Nil",3,"Covered","100% once a year","50% per yr",5,100,"60 / 90","Bajaj Allianz General"],["Care Health","Supreme",0,"Nil",4,"Add-on","Unlimited","50% per yr",5,9999,"60 / 90","Care Health"],["Cholamandalam MS","Flexi Health",0,"Nil",3,"Add-on","100% once a year","10% per yr",2,100,"60 / 90","Cholamandalam MS General"],["Go Digit","Health Care Plus",0,"Nil",3,"Add-on","Unlimited","50% per yr",5,200,"60 / 180","Go Digit General"],["HDFC ERGO","Optima Secure+",0,"Nil",2,"Add-on","100% once a year","50% per yr, up to 100%",5,200,"60 / 180","HDFC ERGO General"],["ICICI Lombard","Elevate",0,"Nil",3,"Add-on","Unlimited","100% per yr",5,300,"60 / 180","ICICI Lombard General"],["IFFCO Tokio","Health Protector Plus",0,"Nil",4,"Add-on","100% once a year","50% per yr",2,50,"30 / 60","IFFCO Tokio General"],["ManipalCigna","ProHealth Prime",0,"Nil",3,"Add-on","Unlimited","Up to 200% total",3,100,"60 / 180","ManipalCigna Health"],["Niva Bupa","ReAssure 2.0",0,"Nil",3,"Add-on","Unlimited","Booster up to 10× SI",3,100,"60 / 180","Niva Bupa Health"],["Reliance General","Health Gain",0,"Nil",3,"Add-on","100% once a year","33% per yr",3,100,"60 / 90","Reliance General"],["Royal Sundaram","Lifeline Supreme",0,"Nil",3,"Covered","100% once a year","50% per yr",5,150,"60 / 90","Royal Sundaram General"],["SBI General","Arogya Supreme",0,"Nil",3,"Covered","100% once a year","50% per yr",1,500,"60 / 90","SBI General"],["Star Health","Family Health Optima",1,"Nil",4,"Add-on","Once a year","25% per yr",3,25,"60 / 90","Star Health and Allied"],["Tata AIG","Medicare Premier",0,"Nil",3,"Covered","100% once a year","50% per yr",5,100,"60 / 90","Tata AIG General"]];
+const insOf=k=>INS.find(i=>i[0]===k);
+const pct=(v,d=1)=>v==null?'—':v.toFixed(d)+'%';
+const lakhTxt=n=>n>=9999?'no upper limit':n>=100?`₹${n/100} crore`:`₹${n} lakh`;
+const sig=p=>p<.001?'***':p<.01?'**':p<.05?'*':'';
+const meterRow=(label,val,max,txt,note,marker)=>`<div class="mrow"><div class="mh"><span>${label}</span><b>${txt}</b></div><div class="meter">${val==null?'':`<i style="width:${Math.max(0,Math.min(100,val/max*100))}%"></i>`}${marker!=null?`<em style="left:${marker/max*100}%"></em>`:''}</div>${note?`<small>${note}</small>`:''}</div>`;
+
+function scrCompare(){const sg=S.cmp||'ins';return `<main><h2>Compare &amp; check</h2>
+<div class="seg seg4"><button aria-pressed="${sg==='ins'}" data-cmp="ins">Insurers</button><button aria-pressed="${sg==='plans'}" data-cmp="plans">Plans</button><button aria-pressed="${sg==='fit'}" data-cmp="fit">Fit check</button><button aria-pressed="${sg==='model'}" data-cmp="model">Model</button></div>
+${({ins:scrIns,plans:scrPlans,fit:scrFit,model:scrModel})[sg]()}</main>`}
+
+function scrIns(){const f=S.insF||'All',list=INS.filter(i=>f==='All'||i[1]===f);
+return `<div class="card intro"><div class="eyebrow">Public IRDAI data · FY 2024-25</div><h3 style="margin:4px 0 6px">${list.length} insurers that sell health cover, A to Z</h3>
+<p class="cap" style="margin:0">Listed alphabetically. ClearCover does not rank or recommend insurers; read the numbers together, not one alone.</p>
+<details class="sec how2"><summary><span class="ms" style="color:var(--primary)">help</span>How to read these numbers</summary>
+<div class="defs"><p><b>Health claims ratio (ICR).</b> Rupees paid in claims for every ₹100 of health premium earned. Very low can mean strict claims. Above 100 means paying out more than it earns.</p>
+<p><b>Claims settled.</b> Share of claims settled, by number, across all of the insurer's business lines (not health alone).</p>
+<p><b>Paid within 3 months.</b> Share of paid claims paid within 3 months, all lines. Many websites wrongly call this the "claim settlement ratio".</p>
+<p><b>Solvency ratio.</b> Financial strength: assets over required margin. IRDAI's control level is 1.5. This is the closest consumer signal to "reinsurance" and capital backing.</p></div></details></div>
+<div class="chips" style="margin-bottom:12px">${['All','Standalone','Private','Public'].map(k=>`<button data-insf="${k}" aria-pressed="${f===k}">${{All:'All',Standalone:'Standalone health',Private:'Private general',Public:'Public sector'}[k]}</button>`).join('')}</div>
+${list.map(i=>{const[n,t,a,b,s,c,m]=i;const d=a!=null&&b!=null?b-a:null;
+return `<div class="card ins"><div class="ih"><b>${n}</b><span class="tag t-${t}">${t==='Standalone'?'Standalone health':t==='Private'?'Private general':'Public sector'}</span></div>
+${meterRow('Health claims ratio',b,120,b==null?'Not reported':b.toFixed(1)+'%',d==null?'':`${d>=0?'Up':'Down'} ${Math.abs(d).toFixed(1)} pts from FY 2023-24`,100)}
+<div class="mini3"><div><span>Claims settled</span><b>${pct(c,c%1?2:0)}</b></div><div><span>Paid within 3 months</span><b>${pct(m,m===100?0:2)}</b></div><div><span>Solvency</span><b class="${s!=null&&s<1.5?'neg':''}">${s.toFixed(2)}</b></div></div>
+${s<1.5?'<p class="flag"><span class="ms">error</span>Solvency below IRDAI\'s 1.5 control level at March 2025.</p>':''}</div>`}).join('')}
+<p class="src">Sources: IRDAI Annual Report 2024-25, Statement 10 (health ICR) and Statement 12 (solvency, Mar 2025); claims settled by number compiled by Algates Insurance from IRDAI data (all lines); paid within 3 months from IRDAI Handbook 2024-25 as reported by News4Bharat. "—" means not published in these sources. Checked 1 Dec 2026.</p>`}
+
+function scrPlans(){return `<div class="card intro"><div class="eyebrow">Plan library · brief features</div><h3 style="margin:4px 0 6px">15 widely sold plans, A to Z</h3><p class="cap" style="margin:0">Features as published in public comparisons. Always confirm in the plan's Customer Information Sheet before buying. No premiums are shown and nothing is sold here.</p></div>
+${PLANS.map(p=>{const[ins,pl,room,co,ped,mat,res,ncb,mn,mx,pp,key]=p,I=insOf(key);
+return `<div class="card plan"><div class="ph"><div><div class="cap">${ins}</div><b style="font-size:18px">${pl}</b></div><span class="si">${lakhTxt(mn)} – ${lakhTxt(mx)}</span></div>
+<div class="feat">
+<div class="${room?'w':'g'}"><span class="ms">bed</span><span>Room rent</span><b>${room?'1% of SI / day':'No cap'}</b></div>
+<div class="g"><span class="ms">percent</span><span>Co-payment</span><b>${co}</b></div>
+<div class="n"><span class="ms">remove_circle</span><span>Deductible</span><b>Not stated</b></div>
+<div class="${ped>3?'w':'g'}"><span class="ms">history</span><span>Existing-illness wait</span><b>${ped} yrs${ped>3?' *':''}</b></div>
+<div class="${mat==='Covered'?'g':'n'}"><span class="ms">child_care</span><span>Maternity</span><b>${mat}</b></div>
+<div class="g"><span class="ms">autorenew</span><span>Restoration</span><b>${res}</b></div>
+<div class="g"><span class="ms">trending_up</span><span>No-claim bonus</span><b>${ncb}</b></div>
+<div class="g"><span class="ms">date_range</span><span>Pre / post hospital</span><b>${pp} days</b></div></div>
+${ped>3?'<p class="flag"><span class="ms">info</span>* Source lists 4 years. IRDAI capped this wait at 36 months for policies from 1 Apr 2024; check current wording.</p>':''}
+${I?`<div class="insline">Insurer data: health claims ratio ${I[3]==null?'—':I[3].toFixed(1)+'%'} · claims settled ${pct(I[5],I[5]%1?2:0)} · solvency ${I[4].toFixed(2)}</div>`:''}</div>`}).join('')}
+<p class="src">Plan features: MyEazyInsurance comparison of 15 Indian health plans (2025). Deductibles were not published there. PED rule: IRDAI notification effective 1 Apr 2024. Checked 1 Dec 2026.</p>`}
+
+/* ---------- fit check ---------- */
+const FIT0={age:38,eldest:66,income:600000,members:4,city:'metro',smoke:false,ex:'Weekly',claims:0,occ:'Employed',ped:true,baby:false};
+function regIndex(p,pt){const M=MODEL,cf=Object.fromEntries(M.coefs.map(c=>[c.name,c])),z=(k,v)=>{const m=M.meta[k];const x=m.log?Math.log1p(v):v;return (x-m.mean)/m.sd};
+  const age=Math.min(64,Math.max(18,p.age)),inc=p.income/600000*M.income_median_raw;
+  const parts=[['Age',cf['Age'].b*z('Age',age),cf['Age'].p],['Income',cf['Annual Income'].b*z('Annual Income',inc),cf['Annual Income'].p],['Dependents',cf['Number of Dependents'].b*z('Number of Dependents',Math.max(0,p.members-1)),cf['Number of Dependents'].p],['Past claims',cf['Previous Claims'].b*z('Previous Claims',p.claims),cf['Previous Claims'].p]];
+  const dm=(lab,name)=>{const c=cf[name];parts.push([lab,c?c.b:0,c?c.p:1])};
+  if(p.smoke)dm('Smoking','Smoking Status: Yes');
+  if(p.ex!=='Daily')dm('Exercise: '+p.ex.toLowerCase(),'Exercise Frequency: '+p.ex);
+  const loc={metro:'Urban',tier2:'Suburban',small:'Rural'}[p.city];if(loc!=='Rural')dm('Lives in '+(loc==='Urban'?'a city':'a suburb'),'Location: '+loc);
+  dm('Work: '+p.occ.toLowerCase(),'Occupation: '+p.occ);
+  if(p.members<2)dm('Single','Marital Status: Single');
+  if(pt&&pt!=='Basic')dm(pt+' policy','Policy Type: '+pt);
+  const base=cf.const.b+cf['Health Score'].b*z('Health Score',M.meta['Health Score'].median)+cf['Insurance Duration'].b*z('Insurance Duration',M.meta['Insurance Duration'].median);
+  const y=base+parts.reduce((a,x)=>a+x[1],0);
+  return {idx:Math.expm1(y)/M.premium_median,parts};
+}
+function needs(p){const base={metro:1000000,tier2:700000,small:500000}[p.city];let si=base+Math.max(0,p.members-2)*250000+(p.eldest>=45?500000:0);si=Math.ceil(si/500000)*500000;
+  const must=[];
+  if(p.city!=='small')must.push(['room','No room-rent cap','City hospital rooms often cost more than 1% of cover a day, which triggers a cut on doctor and OT fees too.']);
+  if(p.members>=3)must.push(['restore','Restoration benefit','With 3 or more people sharing one cover, a refill after a big claim protects the others.']);
+  if(p.ped)must.push(['ped','Existing-illness wait of 3 years or less','Someone already has a condition, so a shorter wait means earlier cover for it.']);
+  if(p.baby)must.push(['mat','Maternity included in the base plan','Maternity usually has its own waiting period, so it needs to start early.']);
+  must.push(['si','Offers your suggested cover','The plan must be available at about '+fmt(si)+'.']);
+  const senior=p.eldest>=60;
+  return {si,must,structure:p.members<2?'Individual policy':senior?'Family floater for the younger members, plus a separate policy for anyone aged 60+':'One family floater for everyone',senior};
+}
+const meets=(pl,k,si)=>({room:!pl[2],restore:/Yes|once|Unlimited/.test(pl[6]),ped:pl[4]<=3,mat:pl[5]==='Covered',si:pl[8]*1e5<=si&&pl[9]*1e5>=si})[k];
+function scrFit(){const p=S.fit||(S.fit={...FIT0}),N=needs(p),R=regIndex(p,null),types=['Basic','Comprehensive','Premium'].map(t=>[t,regIndex(p,t).idx]);
+  const ok=PLANS.filter(pl=>N.must.every(m=>meets(pl,m[0],N.si)));
+  const maxAbs=Math.max(.02,...R.parts.map(x=>Math.abs(Math.expm1(x[1]))));
+  const fld=(id,lab,inner)=>`<div><label class="f" for="${id}">${lab}</label>${inner}</div>`;
+  const num=(k,min,max,step)=>`<input id="fit_${k}" type="number" inputmode="numeric" min="${min}" max="${max}" step="${step}" value="${p[k]}" data-fit="${k}">`;
+  const sel=(k,opts)=>`<select id="fit_${k}" data-fit="${k}">${opts.map(([v,l])=>`<option value="${v}" ${String(p[k])===String(v)?'selected':''}>${l}</option>`).join('')}</select>`;
+return `<div class="card"><div class="eyebrow">Your profile · stays on this phone</div><h3 style="margin:4px 0 2px">What kind of policy fits you?</h3><p class="cap" style="margin:0 0 4px">No names, no diagnosis, nothing sent anywhere.</p>
+<div class="grid2">${fld('fit_age','Your age',num('age',18,80,1))}${fld('fit_eldest','Eldest person to cover',num('eldest',18,99,1))}
+${fld('fit_income','Household income / year (₹)',num('income',50000,10000000,50000))}${fld('fit_members','People to cover',num('members',1,8,1))}
+${fld('fit_city','Where you live',sel('city',[['metro','Metro city'],['tier2','Tier-2 city'],['small','Town or village']]))}${fld('fit_occ','Work',sel('occ',[['Employed','Salaried'],['Self-Employed','Self-employed'],['Unemployed','Not working']]))}
+${fld('fit_ex','Exercise',sel('ex',[['Daily','Daily'],['Weekly','Weekly'],['Monthly','Monthly'],['Rarely','Rarely']]))}${fld('fit_claims','Claims in past years',num('claims',0,9,1))}</div>
+<div class="sw"><span>Anyone smokes</span><input type="checkbox" data-fit="smoke" ${p.smoke?'checked':''}></div>
+<div class="sw"><span>Anyone has an existing illness <small class="cap" style="display:block">Just yes or no. We never ask what it is.</small></span><input type="checkbox" data-fit="ped" ${p.ped?'checked':''}></div>
+<div class="sw"><span>Planning a baby in the next 2–3 years</span><input type="checkbox" data-fit="baby" ${p.baby?'checked':''}></div></div>
+<div id="fitOut">${fitOut(p,N,R,types,ok,maxAbs)}</div>`}
+function fitOut(p,N,R,types,ok,maxAbs){return `
+<div class="card hero2"><div class="eyebrow" style="color:inherit;opacity:.85">Suggested cover</div><div class="bigw">${fmt(N.si)}<span>${lakh(N.si)}</span></div><div>${N.structure}</div><div class="cap" style="color:inherit;opacity:.85;margin-top:6px">ClearCover rule of thumb from city, family size and age. Not a regulation or advice.</div></div>
+<div class="card"><h3>Must-haves for you</h3>${N.must.map(m=>`<div class="must"><span class="ms fill">check_circle</span><div><b>${m[1]}</b><div class="cap">${m[2]}</div></div></div>`).join('')}</div>
+<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Plans that meet all of them</h3><span class="status">${ok.length} of ${PLANS.length} · A–Z</span></div>
+<p class="cap">Not ranked. Matching on features only; compare the insurer data too.</p>
+${ok.length?ok.map(pl=>{const I=insOf(pl[11]);return `<div class="match"><div><b>${pl[1]}</b><div class="cap">${pl[0]}</div></div><div class="cap" style="text-align:right">ICR ${I&&I[3]!=null?I[3].toFixed(0)+'%':'—'}<br>Solvency ${I?I[4].toFixed(2):'—'}</div></div>`}).join(''):'<p class="muted">No plan in the library meets every must-have. Try relaxing one, or ask an IRDAI-licensed adviser.</p>'}
+<button class="linkish" data-cmp="plans">See all plan details</button></div>
+<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">What the regression model says</h3><span class="status">MLR · R² ${MODEL.r2.toFixed(3)}</span></div>
+<p class="cap">Premium pressure for a profile like yours, from weights learned on the dataset. Bars show each factor's effect on the predicted premium.</p>
+<div class="idx"><b>${R.idx.toFixed(2)}×</b><span>the dataset's typical premium</span></div>
+${R.parts.map(([l,v,pv])=>{const e=Math.expm1(v),w=Math.abs(e)/maxAbs*50;return `<div class="fx ${pv<.05?'':'ns'}"><span>${l}${pv<.05?` <em>${sig(pv)}</em>`:''}</span><div class="fxb"><i style="${e<0?`right:50%;width:${w}%`:`left:50%;width:${w}%`}" class="${e<0?'neg':'pos'}"></i></div><b>${e>=0?'+':''}${(e*100).toFixed(1)}%</b></div>`}).join('')}
+<p class="cap" style="margin-top:8px">Greyed factors are not statistically significant (p ≥ 0.05). * p&lt;0.05 · ** p&lt;0.01 · *** p&lt;0.001</p>
+<div class="types">${types.map(([t,v])=>`<div><span>${t}</span><b>${v.toFixed(2)}×</b></div>`).join('')}</div>
+<div class="neutral" style="margin-top:12px"><span class="ms">insights</span><span>The three policy types come out almost the same for you, and the model explains under 1% of premium differences. So the data cannot pick a policy for you; your must-haves above matter far more. <button class="linkish" data-cmp="model" style="min-height:0;font-size:14px">See model report</button></span></div></div>`}
+
+/* ---------- model report ---------- */
+function scrModel(){const M=MODEL,C=M.cls,P=M.pc,co=M.coefs.filter(c=>c.name!=='const').sort((a,b)=>Math.abs(b.b)-Math.abs(a.b));
+  const lo=-0.12,hi=0.26,X=v=>((v-lo)/(hi-lo)*100).toFixed(2);
+  const roc=C.roc.map(([x,y])=>`${(x*200).toFixed(1)},${(200-y*200).toFixed(1)}`).join(' ');
+  const [[tn,fp],[fn,tp]]=C.cm;
+  const tile=(l,v,n)=>`<div class="st"><span>${l}</span><b>${v}</b>${n?`<small>${n}</small>`:''}</div>`;
+return `<div class="card verdict"><div class="eyebrow">Model report · multiple linear regression</div><h3 style="margin:4px 0 6px">Statistically significant, practically weak</h3>
+<p style="margin:0">On this dataset, the profile variables together are significant (F-test p &lt; 0.001) but explain only ${(M.r2*100).toFixed(2)}% of premium variation. As a classifier the model is barely better than a coin toss (AUC ${C.auc.toFixed(3)}). ClearCover therefore uses it to explain what moves premiums, not to choose a policy.</p></div>
+<div class="card"><h3>Fit statistics</h3><div class="stats">${tile('R²',M.r2.toFixed(4),'training')}${tile('Adjusted R²',M.adj_r2.toFixed(4),M.k+' predictors')}${tile('F-statistic',M.f.toFixed(2),'p '+(M.f_p<1e-4?'< 0.0001':M.f_p.toFixed(4)))}${tile('Test R²',M.test_r2.toFixed(4),M.n_test.toLocaleString('en-IN')+' held-out rows')}${tile('5-fold CV R²',M.cv_r2_mean.toFixed(4),'± '+M.cv_r2_sd.toFixed(4))}${tile('RMSE (log)',M.test_rmse_log.toFixed(3),'MAE '+Math.round(M.test_mae_raw)+' units')}</div>
+<p class="cap">Target: log(1 + premium). Trained on ${M.n_train.toLocaleString('en-IN')} rows, tested on ${M.n_test.toLocaleString('en-IN')}. Numbers standardised, so weights are comparable.</p></div>
+<div class="card"><h3>Weights with 95% confidence intervals</h3><p class="cap" style="margin-top:0">Each bar is the 95% interval; the dot is the weight (β). Intervals crossing zero are not significant.</p>
+<div class="forest"><div class="axis"><span style="left:${X(-0.1)}%">−0.10</span><span style="left:${X(0)}%">0</span><span style="left:${X(0.1)}%">0.10</span><span style="left:${X(0.2)}%">0.20</span></div>
+${co.map(c=>`<div class="fr ${c.p<.05?'':'ns'}"><div class="fl"><span>${esc(c.name)}</span><small>β ${c.b>=0?'+':''}${c.b.toFixed(4)} · SE ${c.se.toFixed(4)} · t ${c.t.toFixed(2)} · p ${c.p<1e-4?'<0.0001':c.p.toFixed(4)} ${sig(c.p)}</small></div><div class="fp"><em style="left:${X(0)}%"></em><i style="left:${X(c.lo)}%;width:${(X(c.hi)-X(c.lo)).toFixed(2)}%"></i><b style="left:${X(c.b)}%"></b></div></div>`).join('')}</div>
+<p class="cap">Intercept β ${M.coefs[0].b.toFixed(3)}. Reference groups: non-smoker, exercises daily, rural, Basic policy, married, occupation not given. "Missing" rows capture whether that field was left blank.</p></div>
+<div class="card"><h3>As a classifier: high vs low premium</h3><p class="cap" style="margin-top:0">Predicting whether a premium is above the median (${Math.round(C.threshold_premium)} units) on ${C.n.toLocaleString('en-IN')} test rows.</p>
+<div class="stats">${tile('Accuracy',C.accuracy.toFixed(3))}${tile('Precision',C.precision.toFixed(3))}${tile('Recall',C.recall.toFixed(3))}${tile('F1 score',C.f1.toFixed(3))}${tile('ROC AUC',C.auc.toFixed(3),'0.5 = chance')}${tile('Baseline','0.500','coin toss')}</div>
+<div class="cls2"><div class="cm"><div></div><div class="h">Pred. low</div><div class="h">Pred. high</div><div class="h">Actual low</div><div class="c ok">${tn.toLocaleString('en-IN')}</div><div class="c">${fp.toLocaleString('en-IN')}</div><div class="h">Actual high</div><div class="c">${fn.toLocaleString('en-IN')}</div><div class="c ok">${tp.toLocaleString('en-IN')}</div></div>
+<svg class="roc" viewBox="-28 -8 238 240" role="img" aria-label="ROC curve, AUC ${C.auc.toFixed(3)}"><rect x="0" y="0" width="200" height="200" fill="none" stroke="var(--border)"/><line x1="0" y1="200" x2="200" y2="0" stroke="var(--ink2)" stroke-dasharray="4 4"/><polyline points="${roc}" fill="none" stroke="var(--primary)" stroke-width="3"/><text x="100" y="226" text-anchor="middle" font-size="12" fill="var(--ink2)">False positive rate</text><text x="-14" y="100" text-anchor="middle" font-size="12" fill="var(--ink2)" transform="rotate(-90 -14 100)">True positive rate</text><text x="190" y="190" text-anchor="end" font-size="13" font-weight="700" fill="var(--primary)">AUC ${C.auc.toFixed(3)}</text></svg></div></div>
+<div class="card"><h3>Can the data pick a policy type?</h3><p class="cap" style="margin-top:0">A logistic regression predicting Basic / Comprehensive / Premium from the same profile.</p>
+<div class="stats">${tile('Accuracy',P.accuracy.toFixed(3),'majority class '+P.majority.toFixed(3))}${tile('Macro F1',P.f1_macro.toFixed(3))}${tile('Macro precision',P.precision_macro.toFixed(3))}${tile('Macro recall',P.recall_macro.toFixed(3))}${tile('ROC AUC (one-vs-rest)',P.auc_ovr.toFixed(3),'0.5 = chance')}</div>
+<p style="margin:8px 0 0">No. It does no better than always guessing the most common type, so a "which policy" recommendation trained on this data would be guesswork.</p></div>
+<div class="card"><h3>Data and assumptions</h3><ul class="asm">
+<li>Dataset: "Regression with an Insurance Dataset", Kaggle Playground Series S4E12. Synthetic: generated by a deep-learning model from the Insurance Premium Prediction dataset. Not Indian data; premium units are unspecified.</li>
+<li>Used a ${M.n.toLocaleString('en-IN')}-row published sample of the 1.2 million-row training file.</li>
+<li>Income: ₹6 lakh a year is mapped to the dataset's median income (${Math.round(M.income_median_raw).toLocaleString('en-IN')} units); other incomes scale from there.</li>
+<li>Health score is not asked (privacy); it is held at the dataset median. Gender, education, credit score, vehicle and property fields were left out as not relevant or not fair to use.</li>
+<li>Missing values filled with the median, with a "missing" flag where over 5% were blank. 80/20 train-test split, seed 42.</li></ul></div>`}
+
+function fitRefresh(){const p=S.fit,N=needs(p),R=regIndex(p,null),types=['Basic','Comprehensive','Premium'].map(t=>[t,regIndex(p,t).idx]);const ok=PLANS.filter(pl=>N.must.every(m=>meets(pl,m[0],N.si)));const maxAbs=Math.max(.02,...R.parts.map(x=>Math.abs(Math.expm1(x[1]))));$('#fitOut').innerHTML=fitOut(p,N,R,types,ok,maxAbs)}
+
+function normal(s){return s.toLowerCase().normalize('NFC').replace(/[\s\-_().]/g,'')}
+function lev(a,b){const m=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=m[0];m[0]=i;for(let j=1;j<=b.length;j++){const tmp=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=tmp}}return m[b.length]}
+function search(q){const n=normal(q);if(!n)return G;
+  return G.filter(g=>{const keys=[g[1],g[2],g[3],...g[6].split(' '),g[6]].map(normal);return keys.some(k=>k.includes(n)||(n.length>=4&&lev(n,k.slice(0,n.length+1))<=2))||g[6].split(' ').some(w=>q.toLowerCase().split(/\s+/).includes(w)&&w.length>3)})}
+function scrLearn(){const res=search(S.q), g=G[S.fc%G.length];
+  return `<div class="card"><label class="f" for="q" style="margin-top:0">Find a word, the way you type it</label><input id="q" type="search" placeholder='Try "ko pement", "room bhadu", "को-पेमेंट"' value="${esc(S.q)}" autocomplete="off">
+  <div id="qres">${res.length?res.map(g=>`<button class="term" data-term="${g[0]}"><span><span class="ms" style="color:var(--primary);margin-right:8px">${g[7]}</span>${esc(gTerm(g,S.lang))}</span><span class="ms">chevron_right</span></button>`).join(''):'<p class="muted">No match yet. Try the English word or a shorter spelling.</p>'}</div></div>
+  <div class="card"><h3>Flashcards</h3><div class="flash" data-act="fcflip" role="button" tabindex="0">${S.fcFlip?`<div>${esc(g[4])}</div><div style="opacity:.85;font-size:16px">${esc(g[5])}</div>`:`<span class="ms" style="font-size:40px">${g[7]}</span><div class="t">${esc(gTerm(g,S.lang))}</div><div style="opacity:.8;font-size:15px">Tap to reveal</div>`}</div>
+  <div class="row2" style="margin-top:10px"><button class="btn ghost sm" data-act="fcnext"><span class="ms">skip_next</span>Next card</button><button class="btn ghost sm" data-act="myth"><span class="ms">quiz</span>${t('mythTitle')}</button></div></div>
+  <p class="cap">ClearCover explains; it doesn't give medical advice or recommend any policy.</p>`}
+
+function seeTerm(){award(1,null);S.termsSeen=(S.termsSeen||0)+1;if(S.termsSeen>=3&&!S.badges.includes('Word wizard'))award(5,'Word wizard')}
+function scrTerm(id){const g=G.find(x=>x[0]===id);if(!g)return'';
+  const txt=`${g[1]}: ${g[4]} Example: ${g[5]}`;
+  return `<div class="modal" data-act="closeModal"><div class="card" role="dialog" aria-modal="true" aria-label="${esc(g[1])}">
+  <div style="display:flex;justify-content:space-between;align-items:center"><span class="ms" style="font-size:32px;color:var(--primary)">${g[7]}</span><button class="icon-btn" data-act="closeModal" aria-label="Close"><span class="ms">close</span></button></div>
+  <h3>${esc(gTerm(g,S.lang))}</h3><p style="margin:0 0 10px">${esc(g[4])}</p>
+  <div class="card" style="background:var(--cauBg);border:0"><b>Example</b><div>${esc(g[5])}</div></div>
+  <div style="margin-bottom:10px">${trust('p')} <span class="cap">· Check your own policy wording</span></div>
+  ${S.lang!=='en'?'<p class="cap">Explanation shown in English in this draft. Gujarati and Hindi text is pending native-speaker review.</p>':''}
+  <div class="row2"><button class="btn sm" data-say="${esc(txt)}"><span class="ms">volume_up</span>${t('listen')}</button><a class="btn ghost sm" href="${wa(txt)}" target="_blank" rel="noopener"><span class="ms">share</span>${t('share')}</a></div></div></div>`}
+
+function scrEmg(){const txt=`EMERGENCY – insurance details\nInsurer: ${P.insurer}\nPolicy no: ${P.no}\nMembers: ${P.members.map(m=>m[0]+' ('+m[1]+')').join(', ')}\nTPA: ${P.tpa} ${P.tpaHelp}\nSteps: show this at TPA desk, give patient ID, ask for pre-authorisation, note request number, keep every paper.`;
+  return `<div class="sheet" role="dialog" aria-modal="true" aria-label="${t('emergency')}"><header class="top"><span class="ms fill">emergency</span><div class="brand" style="color:#fff">${t('emergency')}</div><button class="icon-btn" data-act="closeEmg" aria-label="Close"><span class="ms">close</span></button></header>
+  <main><div class="card" style="border:2px solid var(--emg)"><div class="cap" style="font-weight:600">${t('emTitle')}</div><div style="font-size:30px;font-weight:800;letter-spacing:.03em;font-variant-numeric:tabular-nums">${P.no}</div><div>${P.insurer}</div>
+  <div class="cap">Members: ${P.members.map(m=>m[0]).join(' · ')}</div><span class="sample" style="margin-top:6px">Sample – not a real policy</span>
+  <div class="row2" style="margin-top:12px"><button class="btn sm" style="background:var(--emg);color:#fff" data-copy="${P.tpaHelp}"><span class="ms">call</span>TPA ${P.tpaHelp}</button><button class="btn ghost sm" data-copy="${P.no}"><span class="ms">content_copy</span>Copy no.</button></div></div>
+  <div class="card"><ol class="steps">${[1,2,3,4,5].map(i=>`<li>${t('s'+i)}</li>`).join('')}</ol></div>
+  <div class="neutral" style="margin-bottom:12px"><span class="ms">timer</span><span>The insurer must decide a cashless request within 1 hour, and final discharge approval within 3 hours (IRDAI 2024). Ask the desk for the request time.</span></div><a class="btn" href="${wa(txt)}" target="_blank" rel="noopener"><span class="ms">share</span>${t('share')}</a><p class="cap" style="text-align:center">Works offline. ClearCover never calls you.</p></main></div>`}
+
+function scrSettings(){return `<div class="modal" data-act="closeModal"><div class="card" role="dialog" aria-modal="true"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">${t('settings')}</h3><button class="icon-btn" data-act="closeModal" aria-label="Close"><span class="ms">close</span></button></div>
+<label class="f">Language</label><div class="chips">${[['gu','ગુજરાતી'],['hi','हिन्दी'],['en','English']].map(([k,n])=>`<button data-lang="${k}" aria-pressed="${S.lang===k}">${n}</button>`).join('')}</div>
+<label class="f">Text size</label><div class="chips">${[['normal','Normal'],['large','Large'],['xl','Extra large']].map(([k,n])=>`<button data-size="${k}" aria-pressed="${S.size===k}">${n}</button>`).join('')}</div>
+<div class="sw" style="margin-top:12px"><span>App PIN for shared phones</span><input type="checkbox" data-act="pin"></div>
+<div class="sw"><span>Notifications stay neutral: "ClearCover: you have a reminder"</span><span class="ms" style="color:var(--cov)">check_circle</span></div>
+<button class="btn ghost sm" style="margin-top:12px;color:var(--nc);border-color:var(--nc)" data-act="wipe"><span class="ms">delete</span>${S.wipeArm?'Tap again to delete everything':'Delete all my data'}</button>
+<p class="cap">About: ClearCover is neutral. Not an insurer, broker or hospital. Content last checked 30 Nov 2026. Gujarati and Hindi strings are drafts awaiting native-speaker review.</p></div></div>`}
+
+/* ---------- render ---------- */
+let modal=null;const FOOT='<p class="foot">ClearCover is an independent information tool. It is not an insurer, broker, web aggregator or TPA, and does not sell, rank or recommend insurance. Estimates are illustrative; your insurer decides every claim. Not medical or legal advice. Sample data only.</p>';
+function render(){
+  document.body.className=S.lang==='en'?'':S.lang;document.documentElement.lang=S.lang;
+  document.documentElement.style.setProperty('--fs',{normal:'16px',large:'18px',xl:'20px'}[S.size]);
+  const ph=$('#phone'); const sc=ph.querySelector('main')?.scrollTop||0;
+  let h='';
+  if(S.onboard===0)h=scrLang();else if(S.onboard===1)h=scrTrust();else if(S.onboard===2)h=top()+scrMyth();
+  else{h=top()+({home:scrHome,policy:scrPolicy,hospital:scrHospital,compare:scrCompare,help:scrHelp}[S.tab])().replace(/<\/main>$/,FOOT+'</main>')+`<nav class="tabs" aria-label="Main">${[['home','home'],['policy','badge'],['hospital','local_hospital'],['compare','query_stats'],['help','help']].map(([k,i])=>`<button data-tab="${k}" ${S.tab===k?'aria-current="page"':''}><span class="ms">${i}</span>${t(k)}</button>`).join('')}</nav>`}
+  ph.innerHTML=h+(modal?modal():''); if(S.keepScroll)ph.querySelector('main').scrollTop=sc; S.keepScroll=false;
+}
+function go(){S.keepScroll=false;render();$('#phone main')?.scrollTo(0,0)}
+function stay(){S.keepScroll=true;render()}
+
+/* ---------- events ---------- */
+const ph=$('#phone');
+ph.addEventListener('click',ev=>{
+  const el=ev.target.closest('[data-cmp],[data-insf],[data-act],[data-tab],[data-lang],[data-myth],[data-copy],[data-say],[data-term],[data-hosp],[data-help],[data-etype],[data-deliv],[data-ck],[data-size],[data-go]');if(!el)return;
+  const d=el.dataset;
+  if(d.cmp){S.tab='compare';S.cmp=d.cmp;modal=null;go();return}
+  if(d.insf){S.insF=d.insf;stay();return}
+  if(d.lang){S.lang=d.lang;ls.set('lang',S.lang);stay();return}
+  if(d.tab){S.tab=d.tab;modal=null;go();return}
+  if(d.go){const[a,b]=d.go.split(':');S.tab=a;S.helpSeg=b;go();return}
+  if(d.copy!==undefined){copy(d.copy);return}
+  if(d.say){speak(d.say);return}
+  if(d.term){const id=d.term;seeTerm();modal=()=>scrTerm(id);stay();return}
+  if(d.hosp){S.hosp=d.hosp;stay();return}
+  if(d.help){S.helpSeg=d.help;stay();return}
+  if(d.etype){S.est.type=d.etype;stay();return}
+  if(d.deliv){S.est.delivery=d.deliv;stay();return}
+  if(d.ck){S.ckMode=d.ck;stay();return}
+  if(d.size){S.size=d.size;ls.set('size',S.size);stay();return}
+  if(d.myth!==undefined){const ok=(d.myth==='1')===MYTHS[S.mi][1];S.ans[S.mi]=ok;if(ok)award(2);stay();return}
+  const A=d.act;
+  if(A==='toTrust'){S.onboard=1;go()}
+  else if(A==='toMyth'){S.onboard=2;S.mi=0;S.ans=[];go()}
+  else if(A==='mythNext'){S.mi++;if(S.mi>=MYTHS.length)award(5,'Myth buster');go()}
+  else if(A==='finishOnboard'){S.onboard=3;ls.set('onboard',3);S.tab='home';go()}
+  else if(A==='myth'){S.onboard=2;S.mi=0;S.ans=[];modal=null;go()}
+  else if(A==='lang'||A==='settings'){S.wipeArm=false;modal=scrSettings;stay()}
+  else if(A==='closeModal'){if(ev.target===el||el.classList.contains('icon-btn')){modal=null;stay()}}
+  else if(A==='emg'){modal=scrEmg;stay()}
+  else if(A==='closeEmg'){modal=null;stay()}
+  else if(A==='flip'){S.flip=!S.flip;ev.currentTarget.querySelector('.flip')?.classList.toggle('on',S.flip)}
+  else if(A==='resetEst'){Object.assign(S.est,{roomPerDay:8000,days:3,doctorFees:30000,nursing:6000,otCharges:20000,pharmacy:15000,diagnostics:8000,consumables:4000,nonMedical:1000,implants:0,icu:0,waiting:false,excluded:false,type:'surgery'});stay()}
+  else if(A==='climb'){S.ladder=Math.min(2,S.ladder+1);ls.set('ladder',S.ladder);if(S.ladder===2)award(5,'Knows the route');stay()}
+  else if(A==='resetLadder'){S.ladder=0;ls.set('ladder',0);stay()}
+  else if(A==='fcflip'){S.fcFlip=!S.fcFlip;if(S.fcFlip)award(1);stay()}
+  else if(A==='fcnext'){S.fc++;S.fcFlip=false;stay()}
+  else if(A==='pin'){toast('PIN lock is part of the phone build. Preview only here.')}
+  else if(A==='wipe'){if(!S.wipeArm){S.wipeArm=true;modal=scrSettings;stay()}else{try{Object.keys(localStorage).filter(k=>k.startsWith('cc_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()}}
+});
+ph.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('[role=button]')){ev.preventDefault();ev.target.click()}if(ev.key==='Escape'&&modal){modal=null;stay()}});
+ph.addEventListener('change',ev=>{const el=ev.target,d=el.dataset;if(d.fit&&(el.tagName==='SELECT'||el.type==='checkbox')){S.fit[d.fit]=el.type==='checkbox'?el.checked:el.value;fitRefresh()}});
+ph.addEventListener('input',ev=>{const el=ev.target,d=el.dataset;
+  if(d.fit&&el.type==='number'){const v=+el.value;if(el.value!==''&&!isNaN(v)){S.fit[d.fit]=Math.max(+el.min,Math.min(+el.max,v));fitRefresh()}return}
+  if(d.est){const k=d.est;S.est[k]=el.type==='checkbox'?el.checked:Math.max(0,+el.value||0);
+    if(el.type==='checkbox'){stay();return}
+    if(k==='roomPerDay')$('#rpdv').textContent=fmt(S.est[k]);if(k==='days')$('#daysv').textContent=S.est[k];
+    $('#estOut').innerHTML=estResult();updatePay();return}
+  if(d.cki!==undefined){const m=S.ckMode,ch=new Set(S.checks[m]||[]);el.checked?ch.add(+d.cki):ch.delete(+d.cki);S.checks[m]=[...ch];ls.set('checks',S.checks);if(S.checks[m].length===CK[m].length)award(5,'Ready for hospital');stay();return}
+  if(d.letter){S.letter[d.letter]=el.value;const pre=$('#letterOut');const tmp=document.createElement('div');tmp.innerHTML=scrComplain();pre.textContent=tmp.querySelector('#letterOut').textContent;$('#letterCopy').dataset.copy=pre.textContent;return}
+  if(el.id==='q'){S.q=el.value;const tmp=document.createElement('div');tmp.innerHTML=scrLearn();$('#qres').innerHTML=tmp.querySelector('#qres').innerHTML;if(S.q.length>2)award(0)}
+});
+let pt;function updatePay(){clearTimeout(pt);pt=setTimeout(()=>{const r=estimate(estInput());S.lastPay=r.user;ls.set('lastPay',r.user);if(!S.badges.includes('Bill detective'))award(3,'Bill detective')},600)}
+if(S.onboard>=3)S.onboard=3;
+render();
+}
+</script>
+</body>
+</html>
